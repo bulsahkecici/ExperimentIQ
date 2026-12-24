@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install (locked)
+        run: uv sync --frozen --extra dev --extra postgres --extra bayesian
+      - name: Ruff
+        run: uv run ruff check src backend tests scripts
+      - name: Ruff format
+        run: uv run ruff format --check src backend tests scripts
+      - name: Mypy
+        run: uv run mypy src/experimentiq
+      - name: Tests and coverage (fails under 80%)
+        run: uv run pytest --cov=experimentiq --cov=app --cov-report=term-missing --cov-report=xml
+      - name: Dependency audit (advisory)
+        # Reported but not blocking: upstream advisories can appear at any time
+        # without a code change in this repository.
+        continue-on-error: true
+        run: uv run pip-audit --skip-editable
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Dependency audit (advisory)
+        continue-on-error: true
+        run: npm audit
+
+  e2e:
+    # The React dashboard driven in Chromium against the real FastAPI backend.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --frozen --extra dev --extra e2e
+      - run: npm ci
+        working-directory: frontend
+      - run: uv run playwright install --with-deps chromium
+      - name: Browser end-to-end tests
+        run: EXPERIMENTIQ_E2E=1 uv run pytest tests/e2e --no-cov
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t experimentiq:ci .
+      - name: Compose smoke test (PostgreSQL + migrations + API + nginx UI)
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5173/api/v1/health && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          curl -fsS http://127.0.0.1:5173/frequentist | grep -q "<title>ExperimentIQ</title>"
+          curl -fsS -X POST http://127.0.0.1:5173/api/v1/demo/seed
+          curl -fsS -X POST http://127.0.0.1:5173/api/v1/experiments/1/analyze | grep -q '"label":"SHIP"'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs backend frontend
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

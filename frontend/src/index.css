@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --panel: #f1f2f4;
+  --ink: #15171c;
+  --muted: #5b606b;
+  --line: #d6d9df;
+  --control-border: #8b919d;
+  --band: #2447d8;
+  --action: #2447d8;
+  --on-action: #ffffff;
+  --good: #14713e;
+  --warn: #875600;
+  --bad: #b8241b;
+  --fill-good: #14713e;
+  --fill-bad: #b8241b;
+  --fill-neutral: #3c414c;
+}
+
+html.dark {
+  color-scheme: dark;
+  --page: #15171c;
+  --panel: #20232b;
+  --ink: #eceef2;
+  --muted: #a3a9b6;
+  --line: #363b47;
+  --control-border: #6d7483;
+  --band: #2039a6;
+  --action: #9db0ff;
+  --on-action: #15171c;
+  --good: #5cc48a;
+  --warn: #e0ae55;
+  --bad: #ff8d83;
+  --fill-good: #196b3f;
+  --fill-bad: #a02a22;
+  --fill-neutral: #3c414c;
+}
+
+body {
+  @apply m-0 bg-page font-sans text-[15px] leading-normal text-ink;
+}
+
+h1 {
+  @apply text-[30px] font-bold leading-tight sm:text-[38px];
+  font-stretch: 112%;
+}
+
+h2 {
+  @apply text-lg font-bold leading-snug;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.wrap {
+  @apply mx-auto w-full max-w-[1180px] px-4 sm:px-6;
+}
+
+.btn {
+  @apply inline-flex min-h-10 items-center justify-center rounded-[3px] px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.btn-primary {
+  @apply btn bg-action text-on-action hover:underline;
+}
+
+.btn-secondary {
+  @apply btn border border-control text-ink hover:bg-panel;
+}
+
+/* On the blue page header. */
+.btn-band {
+  @apply btn bg-white text-[#15171c] hover:underline;
+}
+
+.input {
+  @apply h-10 w-full rounded-[2px] border border-control bg-page px-2.5 text-[15px] text-ink;
+}
+
+.input[type="file"] {
+  @apply h-auto py-2;
+}
+
+.link {
+  @apply font-semibold text-action underline underline-offset-2;
+}
+
+.data-table {
+  @apply w-full border-collapse text-left text-sm;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th {
+  @apply whitespace-nowrap border-b-2 border-ink py-2 pr-5 font-semibold;
+}
+
+.data-table td {
+  @apply border-b border-line py-2.5 pr-5 align-top;
+}

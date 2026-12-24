@@ -1,0 +1,60 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+dist/
+build/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+*.key
+credentials.json
+
+# Local databases and uploads
+*.db
+*.sqlite
+*.sqlite3
+data/uploads/
+backend/data/
+uploads/
+
+# Raw datasets (download separately)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Docker
+.docker/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+playwright/.cache/
+
+# TypeScript incremental build info
+*.tsbuildinfo

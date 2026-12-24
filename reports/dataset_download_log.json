@@ -1,0 +1,26 @@
+[
+  {
+    "name": "hillstrom",
+    "status": "downloaded",
+    "path": "data/raw/hillstrom.csv",
+    "bytes": 3964977
+  },
+  {
+    "name": "cookie_cats",
+    "status": "downloaded",
+    "path": "data/raw/cookie_cats.csv",
+    "bytes": 2707297
+  },
+  {
+    "name": "asos",
+    "status": "downloaded",
+    "path": "data/raw/asos_digital_experiments_dataset.parquet",
+    "bytes": 1003239
+  },
+  {
+    "name": "criteo_hf_mirror",
+    "status": "downloaded",
+    "path": "data/raw/criteo-research-uplift-v2.1.csv.gz",
+    "bytes": 311422618
+  }
+]

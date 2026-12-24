@@ -1,0 +1,107 @@
+{
+  "mode": "full",
+  "seed": 42,
+  "acceptance_criteria": {
+    "aa_type_i_max": 0.08,
+    "coverage_min": 0.9,
+    "power_min_at_mde": 0.7,
+    "cuped_variance_reduction_min": 0.1,
+    "multi_arm_fwer_max": 0.08
+  },
+  "repetitions": {
+    "aa": 2000,
+    "aa_users": 1500,
+    "power": 1000,
+    "cuped": 500,
+    "peeking": 2000,
+    "multi_arm": 2000
+  },
+  "aa": {
+    "scenario": "aa",
+    "n_sims": 2000,
+    "n_users": 1500,
+    "type_i_error": 0.0485,
+    "type_i_mc_se": 0.004803527349771208,
+    "coverage": 0.951,
+    "coverage_mc_se": 0.004826955562256609,
+    "bias": -0.0001817104862926884,
+    "rmse": 0.016669169426145186,
+    "accepted_type_i": true,
+    "accepted_coverage": true
+  },
+  "power": {
+    "scenario": "positive_mde",
+    "n_sims": 1000,
+    "planned": {
+      "metric_type": "binary",
+      "baseline_rate": 0.1,
+      "treatment_rate": 0.13,
+      "mde_absolute": 0.03,
+      "mde_relative": 0.3,
+      "alpha": 0.05,
+      "alpha_per_comparison": 0.05,
+      "multiplicity_correction": "none",
+      "power": 0.8,
+      "alternative": "two-sided",
+      "allocation_treatment": 0.5,
+      "n_variants": 2,
+      "n_control": 1772,
+      "n_treatment": 1772,
+      "n_total": 3544,
+      "formula": "unpooled_two_proportion_normal",
+      "assumptions": [
+        "Independent randomization units",
+        "Normal approximation to the difference in proportions",
+        "Fixed horizon, no unplanned peeking",
+        "MDE is the smallest effect worth detecting"
+      ]
+    },
+    "empirical_power": 0.794,
+    "empirical_power_mc_se": 0.0127892142057282,
+    "analytic_power": 0.8001712648178649,
+    "bias": -0.00032243853827323976,
+    "rmse": 0.010340170575412429,
+    "accepted_power": true
+  },
+  "cuped": {
+    "scenario": "cuped_aa",
+    "n_sims": 500,
+    "mean_variance_reduction": 0.3581554490267582,
+    "raw_bias": -0.004742971933195102,
+    "adjusted_bias": -0.0010889625356557632,
+    "adjusted_type_i": 0.048,
+    "adjusted_type_i_mc_se": 0.009559916317625379,
+    "adjusted_coverage": 0.952,
+    "adjusted_coverage_mc_se": 0.009559916317625384,
+    "accepted_variance_reduction": true
+  },
+  "peeking": {
+    "n_sims": 2000,
+    "n_max_per_arm": 400,
+    "n_looks": 10,
+    "alpha": 0.05,
+    "seed": 42,
+    "fixed_horizon_type_i": 0.045,
+    "fixed_horizon_mc_se": 0.004635461142108733,
+    "repeated_peeking_type_i": 0.1925,
+    "repeated_peeking_mc_se": 0.008816001077586141,
+    "obrien_fleming_type_i": 0.048,
+    "obrien_fleming_mc_se": 0.0047799581588126895,
+    "interpretation": "Repeatedly rejecting when a fixed-horizon p-value first drops below alpha inflates the false-positive rate. The same looks evaluated against O'Brien-Fleming boundaries keep it near alpha."
+  },
+  "multi_arm": {
+    "scenario": "abn_global_null",
+    "n_sims": 2000,
+    "n_treatment_arms": 3,
+    "n_per_arm": 500,
+    "fwer_holm": 0.0445,
+    "fwer_holm_mc_se": 0.004610843198374892,
+    "fwer_unadjusted": 0.122,
+    "fwer_unadjusted_mc_se": 0.007318333143551201,
+    "joint_coverage_bonferroni": 0.953,
+    "joint_coverage_mc_se": 0.004732388403332932,
+    "accepted_fwer": true
+  },
+  "runtime_seconds": 64.54494795802748,
+  "peak_memory_bytes": 37262947
+}

@@ -1,0 +1,60 @@
+# Local production-like stack: PostgreSQL + API + static UI served by nginx.
+# Credentials below are for local use only. Ports are published on 127.0.0.1
+# because the API has no authentication.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: experimentiq
+      POSTGRES_PASSWORD: experimentiq
+      POSTGRES_DB: experimentiq
+    ports:
+      - "127.0.0.1:${EXPERIMENTIQ_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U experimentiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    environment:
+      EXPERIMENTIQ_DATABASE_URL: postgresql+psycopg://experimentiq:experimentiq@db:5432/experimentiq
+      EXPERIMENTIQ_AUTO_CREATE_SCHEMA: "false"
+      EXPERIMENTIQ_LOG_LEVEL: ${EXPERIMENTIQ_LOG_LEVEL:-INFO}
+      # The UI calls the API through the nginx proxy (same origin); CORS is only
+      # needed for a separately served development UI.
+      EXPERIMENTIQ_CORS_ORIGINS: http://localhost:5173
+    # The schema is managed by Alembic migrations, applied before the API starts.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000"
+    ports:
+      - "127.0.0.1:${EXPERIMENTIQ_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/data/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${EXPERIMENTIQ_UI_PORT:-5173}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  uploads:
