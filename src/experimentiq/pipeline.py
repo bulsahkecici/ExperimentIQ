@@ -22,6 +22,10 @@ frozen pre-registration when one exists. Recognized keys:
 - ``stopping_rule``: ``fixed_horizon`` (default) or ``obrien_fleming``. With the
   latter every analysis is a look at the cumulative data and the
   O'Brien-Fleming boundary replaces the p-value in the decision.
+- ``information_fractions``: planned looks as shares of the planned sample, such as
+  ``[0.5, 1]``; other look times are then rejected (``obrien_fleming`` only)
+- ``assigned_counts``: units per arm in the assignment log, to find units that never
+  reached the data; ``observation_window_days``: planned follow-up of each user
 - ``guardrails``: list of ``{"metric", "margin", "higher_is_better", "aggregation"}``
 - ``monthly_users``, ``revenue_per_conversion``, ``value_per_unit``,
   ``gross_margin``, ``implementation_cost``
@@ -33,6 +37,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from experimentiq.bayesian.binary import beta_binomial_ab
 from experimentiq.bayesian.continuous import revenue_model
@@ -45,41 +50,37 @@ from experimentiq.causal.evaluation import (
     uplift_curve,
 )
 from experimentiq.causal.learners import estimate_cate, estimate_doubly_robust
-from experimentiq.data_quality.checks import UNIT_AGGREGATIONS, run_quality_checks
+from experimentiq.data_quality.checks import RATIO_COLUMNS, UNIT_AGGREGATIONS, run_quality_checks
 from experimentiq.data_quality.schema import (
     NUMERIC_COLUMNS,
     non_numeric_example,
     normalize_types,
 )
-from experimentiq.decision.engine import Decision, DecisionPolicy, decide
+from experimentiq.decision.engine import Decision, DecisionPolicy, decide, guardrail_problem
 from experimentiq.decision.guardrails import evaluate_guardrails
 from experimentiq.exceptions import ExperimentIQError, InsufficientDataError, ValidationError
 from experimentiq.frequentist.continuous import welch_ttest
-from experimentiq.frequentist.proportions import two_proportion_ztest
+from experimentiq.frequentist.proportions import two_proportion_test, two_proportion_test_counts
 from experimentiq.frequentist.ratio import delta_method_ratio
 from experimentiq.metrics.aggregation import unit_metrics
 from experimentiq.multiple_testing.corrections import holm
 from experimentiq.reporting.export import build_report
 from experimentiq.segmentation.subgroups import segment_effects
 from experimentiq.sequential.monitor import sequential_monitor
-from experimentiq.types import DecisionLabel, Interval, TestResult
+from experimentiq.sequential.obrien_fleming import lan_demets_obf_bounds
+from experimentiq.sequential.schedule import check_schedule, parse_schedule
+from experimentiq.types import DecisionLabel, Interval, TestResult, as_bool
 from experimentiq.variance_reduction.cuped import cuped_adjust
 
 SUPPORTED_METRIC_TYPES = {"binary", "continuous", "revenue", "count", "ratio"}
 STOPPING_RULES = {"fixed_horizon", "obrien_fleming"}
 DEFAULT_COVARIATE = "pre_experiment_revenue"
+# A fixed-horizon sample may exceed the plan by this share after results were seen.
+MAX_OVERRUN = 0.10
 
 
 def _optional_float(value: Any) -> float | None:
     return None if value is None or value == "" else float(value)
-
-
-def _as_bool(value: Any, default: bool = True) -> bool:
-    if value is None or value == "":
-        return default
-    if isinstance(value, str):
-        return value.strip().lower() not in {"false", "0", "no"}
-    return bool(value)
 
 
 def check_direction(alternative: str, higher_is_better: bool) -> None:
@@ -109,6 +110,50 @@ def check_stopping_rule(
             "the obrien_fleming stopping rule needs a binary metric, one treatment arm, "
             "user-level randomization and a two-sided test"
         )
+
+
+def check_plan(experiment: dict[str, Any], *, n_arms: int) -> None:
+    """Reject plans that contradict themselves or can never reach a decision."""
+    stopping_rule = str(experiment.get("stopping_rule") or "fixed_horizon")
+    metric_type = str(experiment.get("metric_type", "binary"))
+    unit_col = str(experiment.get("randomization_unit", "user_id"))
+    check_stopping_rule(
+        stopping_rule,
+        metric_type=metric_type,
+        n_arms=n_arms,
+        unit_col=unit_col,
+        alternative=str(experiment.get("alternative") or "two-sided"),
+    )
+    schedule = parse_schedule(experiment.get("information_fractions"))
+    if schedule is not None and stopping_rule != "obrien_fleming":
+        raise ValidationError("information_fractions need the obrien_fleming stopping rule")
+    window = _optional_float(experiment.get("observation_window_days"))
+    if window is not None and not 0 < window < float("inf"):
+        raise ValidationError("observation_window_days must be a positive number")
+
+
+def check_quality(
+    frame: pd.DataFrame,
+    experiment: dict[str, Any],
+    expected_allocation: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Validity checks for the metrics, units and arms that the plan names."""
+    metric = str(experiment.get("primary_metric", "converted"))
+    metric_type = str(experiment.get("metric_type", "binary"))
+    guardrails = [str(g.get("metric")) for g in experiment.get("guardrails") or []]
+    values = [frame[g].dropna() for g in guardrails if g in frame.columns]
+    return run_quality_checks(
+        frame,
+        expected_allocation=expected_allocation or experiment.get("expected_allocation"),
+        randomization_unit=str(experiment.get("randomization_unit", "user_id")),
+        observation_unit=str(experiment.get("observation_unit", "user_id")),
+        primary_metric=None if metric_type == "ratio" else metric,
+        binary_metrics=(metric,) if metric_type == "binary" else (),
+        ratio=metric_type == "ratio",
+        additive=metric_type != "binary" or any(not v.isin([0, 1]).all() for v in values),
+        assigned_counts=experiment.get("assigned_counts"),
+        observation_window_days=_optional_float(experiment.get("observation_window_days")),
+    )
 
 
 def _require_numeric(frame: pd.DataFrame, *, metric: str, metric_type: str) -> None:
@@ -156,29 +201,37 @@ def _unit_aggregations(
 
 def _sequential_look(
     freq: TestResult,
-    prior_looks: list[dict[str, int]],
+    prior_looks: list[dict[str, Any]],
     *,
     planned: int | None,
     alpha: float,
     higher_is_better: bool,
+    schedule: list[float] | None = None,
+    data_version: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate the current data as the next look of a group-sequential design.
 
     ``freq.ci`` is replaced by the repeated confidence interval, whose critical
     value is the boundary at this look, so the interval stays valid when the
     experiment stops early.
+
+    Earlier looks are never recomputed. The new look has to extend them, follow the
+    planned schedule, and come before any stop.
     """
     if not planned:
         raise ValidationError("the obrien_fleming stopping rule needs a planned_sample_size")
-    look = {
+    look: dict[str, Any] = {
         "n_control": int(freq.n_control),
         "n_treatment": int(freq.n_treatment),
         "conversions_control": round(freq.extras["p_control"] * freq.n_control),
         "conversions_treatment": round(freq.extras["p_treatment"] * freq.n_treatment),
     }
+    counts = dict(look)
+    if data_version is not None:
+        look["data_version"] = data_version
 
-    def _total(row: dict[str, int]) -> int:
-        return row["n_control"] + row["n_treatment"]
+    def _total(row: dict[str, Any]) -> int:
+        return int(row["n_control"]) + int(row["n_treatment"])
 
     # Analysing the same data again repeats a look; it does not add one.
     looks = {_total(row): row for row in prior_looks}
@@ -187,23 +240,72 @@ def _sequential_look(
             f"this dataset has {_total(look)} users but an earlier look had {max(looks)}; "
             "upload the cumulative data"
         )
+    same = looks.get(_total(look))
+    if same is not None:
+        other_file = same.get("data_version", data_version) != data_version
+        if other_file or any(same[key] != counts[key] for key in counts):
+            raise ValidationError(
+                f"an earlier look had the same number of users ({_total(look)}) but other data; "
+                "a look cannot be replaced"
+            )
     looks[_total(look)] = look
+    totals = sorted(looks)
+    if schedule is not None:
+        check_schedule(totals, schedule, planned)
     result = sequential_monitor(
-        [looks[n] for n in sorted(looks)],
+        [looks[n] for n in totals],
         planned,
         alpha=alpha,
         higher_is_better=higher_is_better,
         allow_overrun=True,
     )
-    half_width = result["bounds"]["z_boundaries"][-1] * freq.extras["se_unpooled"]
-    freq.ci = Interval(
-        freq.estimate - half_width, freq.estimate + half_width, 1 - alpha, "repeated_obrien_fleming"
-    )
+    if result["stop_look"] is not None and result["stop_look"] < len(totals):
+        raise ValidationError(
+            f"the experiment stopped at look {result['stop_look']}; later data cannot change "
+            "that result"
+        )
+    boundary = result["bounds"]["z_boundaries"][-1]
+    nominal = result["bounds"]["nominal_p_boundaries"][-1]
+    cells = [look[f"conversions_{arm}"] for arm in ("control", "treatment")]
+    cells += [look[f"n_{arm}"] - look[f"conversions_{arm}"] for arm in ("control", "treatment")]
+    half_width = boundary * freq.extras["se_unpooled"]
+    low, high = freq.estimate - half_width, freq.estimate + half_width
+    if min(cells) < 10 or freq.method == "fisher_exact":
+        # The unpooled variance is too small when an arm has almost no events, and the
+        # normal approximation fails when a small arm meets a large one. Use the interval
+        # of the single-look test at the nominal level of this look instead.
+        single = two_proportion_test_counts(
+            look["conversions_control"],
+            look["n_control"],
+            look["conversions_treatment"],
+            look["n_treatment"],
+            alpha=nominal,
+        ).ci
+        assert single is not None
+        low, high = single.low, single.high
+    freq.ci = Interval(low, high, 1 - alpha, "repeated_obrien_fleming")
     freq.warnings.append(
         "Group-sequential design: the interval is a repeated confidence interval and the "
         "p-value is descriptive; the boundary decides."
     )
-    return {**result, "current_look": look}
+    if schedule is None:
+        freq.warnings.append(
+            "The plan does not fix the times of the looks. The error rate holds only if they "
+            "were not chosen because of earlier results."
+        )
+    # A guardrail is a one-sided test at alpha that is repeated at every look, so it
+    # spends alpha in the same way as one side of the primary test.
+    guardrail_bounds = lan_demets_obf_bounds(
+        result["bounds"]["information_fractions"],
+        alpha=min(2 * alpha, 0.999),
+        spending_time=[min(n / planned, 1.0) for n in totals],
+    )
+    return {
+        **result,
+        "current_look": look,
+        "planned_information_fractions": schedule,
+        "guardrail_alpha": float(norm.sf(guardrail_bounds["z_boundaries"][-1])),
+    }
 
 
 def treatment_arms(
@@ -240,10 +342,13 @@ def _primary_test(
     """Run the confirmatory test at the randomization unit."""
     if unit_col != "user_id":
         # Cluster randomization: ratio of per-cluster totals with delta-method SE.
-        user_rows = units.dropna(subset=[metric])
-        clusters = user_rows.groupby(unit_col).agg(
-            variant=("variant", "first"), num=(metric, "sum"), den=(metric, "size")
-        )
+        if metric_type == "ratio":
+            totals = {"num": ("ratio_numerator", "sum"), "den": ("ratio_denominator", "sum")}
+            user_rows = units.dropna(subset=["ratio_numerator", "ratio_denominator"])
+        else:
+            totals = {"num": (metric, "sum"), "den": (metric, "size")}
+            user_rows = units.dropna(subset=[metric])
+        clusters = user_rows.groupby(unit_col).agg(variant=("variant", "first"), **totals)
         c = clusters.loc[clusters["variant"] == control_label]
         t = clusters.loc[clusters["variant"] == treatment_label]
         result = delta_method_ratio(
@@ -253,6 +358,7 @@ def _primary_test(
             t["den"].to_numpy(),
             alpha=alpha,
             alternative=alternative,
+            clusters=True,
         )
         result.method = "cluster_delta_method"
         result.assumptions.append(f"Clusters ({unit_col}) are the independent randomization units")
@@ -261,9 +367,6 @@ def _primary_test(
     control = units.loc[units["variant"] == control_label]
     treatment = units.loc[units["variant"] == treatment_label]
     if metric_type == "ratio":
-        for col in ("ratio_numerator", "ratio_denominator"):
-            if col not in units.columns:
-                raise ValidationError(f"ratio metrics require a '{col}' column")
         control = control.dropna(subset=["ratio_numerator", "ratio_denominator"])
         treatment = treatment.dropna(subset=["ratio_numerator", "ratio_denominator"])
         result = delta_method_ratio(
@@ -275,7 +378,7 @@ def _primary_test(
             alternative=alternative,
         )
     elif metric_type == "binary":
-        result = two_proportion_ztest(
+        result = two_proportion_test(
             control[metric].to_numpy(),
             treatment[metric].to_numpy(),
             alternative=alternative,
@@ -287,6 +390,7 @@ def _primary_test(
             treatment[metric].to_numpy(),
             alternative=alternative,
             alpha=alpha,
+            exact_if_skewed=True,
         )
     return result, control, treatment
 
@@ -331,6 +435,43 @@ def compare_arms(
     return {"tests": tests, "family": family}
 
 
+def _bayesian_summary(
+    control: pd.DataFrame,
+    treatment: pd.DataFrame,
+    *,
+    metric: str,
+    metric_type: str,
+    practical_effect: float,
+    seed: int,
+    higher_is_better: bool,
+) -> dict[str, Any]:
+    if metric_type != "binary":
+        return revenue_model(
+            control[metric].to_numpy(),
+            treatment[metric].to_numpy(),
+            seed=seed,
+            higher_is_better=higher_is_better,
+        )
+    c_vals = control[metric].dropna()
+    t_vals = treatment[metric].dropna()
+    return beta_binomial_ab(
+        conversions_control=int(c_vals.sum()),
+        n_control=int(len(c_vals)),
+        conversions_treatment=int(t_vals.sum()),
+        n_treatment=int(len(t_vals)),
+        practical_effect=practical_effect,
+        seed=seed,
+        higher_is_better=higher_is_better,
+    )
+
+
+def _design_propensity(experiment: dict[str, Any], control_label: str, arm: str) -> float | None:
+    """Planned probability of the treatment arm among the two compared arms."""
+    allocation = experiment.get("expected_allocation") or {}
+    shares = [float(allocation.get(label) or 0.0) for label in (control_label, arm)]
+    return shares[1] / sum(shares) if min(shares) > 0 else None
+
+
 def _arm_analysis(
     units: pd.DataFrame,
     experiment: dict[str, Any],
@@ -347,6 +488,8 @@ def _arm_analysis(
     higher_is_better: bool,
     seed: int,
     detailed: bool,
+    guardrail_alpha: float,
+    cluster_col: str | None,
 ) -> dict[str, Any]:
     """Secondary analyses for one treatment arm against control.
 
@@ -357,25 +500,25 @@ def _arm_analysis(
     bayes: dict[str, Any] | None = None
     if clustered or metric_type == "ratio":
         warnings.append("Bayesian summary is not computed for clustered or ratio metrics.")
-    elif metric_type == "binary":
-        c_vals = control[metric].dropna()
-        t_vals = treatment[metric].dropna()
-        bayes = beta_binomial_ab(
-            conversions_control=int(c_vals.sum()),
-            n_control=int(len(c_vals)),
-            conversions_treatment=int(t_vals.sum()),
-            n_treatment=int(len(t_vals)),
-            practical_effect=float(experiment.get("minimum_practical_effect") or 0.0),
-            seed=seed,
-            higher_is_better=higher_is_better,
-        )
+        if experiment.get("max_expected_loss") is not None:
+            warnings.append(
+                "The plan limits the expected loss, which cannot be computed for this metric, "
+                "so the plan can never reach SHIP."
+            )
     else:
-        bayes = revenue_model(
-            control[metric].to_numpy(),
-            treatment[metric].to_numpy(),
-            seed=seed,
-            higher_is_better=higher_is_better,
-        )
+        try:
+            bayes = _bayesian_summary(
+                control,
+                treatment,
+                metric=metric,
+                metric_type=metric_type,
+                practical_effect=float(experiment.get("minimum_practical_effect") or 0.0),
+                seed=seed,
+                higher_is_better=higher_is_better,
+            )
+        except (ExperimentIQError, ArithmeticError, ValueError) as exc:
+            bayes = {"error": f"{type(exc).__name__}: {exc}"}
+            warnings.append(f"The Bayesian summary failed: {exc}")
 
     cuped = None
     covariate = str(experiment.get("cuped_covariate") or DEFAULT_COVARIATE)
@@ -416,6 +559,7 @@ def _arm_analysis(
         if features and len(units) >= 80:
             work = units.loc[units["variant"].isin([control_label, arm])].copy()
             work["_w"] = (work["variant"] == arm).astype(int)
+            propensity = _design_propensity(experiment, control_label, arm)
             try:
                 cate = estimate_cate(
                     work,
@@ -424,11 +568,14 @@ def _arm_analysis(
                     features=features,
                     method="t_learner",
                     seed=seed,
+                    propensity=propensity,
                 )
                 y = np.asarray(cate["y_test"], dtype=float)
                 w = np.asarray(cate["w_test"], dtype=int)
                 tau = np.asarray(cate["cate"], dtype=float)
-                curve = uplift_curve(y, w, tau)
+                # Rank by improvement, which is a reduction for lower-is-better metrics.
+                gain = tau if higher_is_better else -tau
+                curve = uplift_curve(y, w, gain)
                 causal = {
                     "cate": {
                         k: v
@@ -436,12 +583,17 @@ def _arm_analysis(
                         if k not in {"cate", "y_test", "w_test", "test_index"}
                     },
                     "uplift_curve": curve,
-                    "qini_curve": qini_curve(y, w, tau),
+                    "qini_curve": qini_curve(y, w, gain),
                     "auuc": auuc(curve),
-                    "policy_value": policy_value(y, w, tau),
+                    "policy_value": policy_value(y, w, gain, propensity=propensity),
                     "calibration": calibration_table(y, w, tau),
                     "doubly_robust": estimate_doubly_robust(
-                        work, outcome=metric, treatment_col="_w", features=features, seed=seed
+                        work,
+                        outcome=metric,
+                        treatment_col="_w",
+                        features=features,
+                        seed=seed,
+                        propensity=propensity,
                     ),
                     "claim_type": "exploratory",
                 }
@@ -453,8 +605,15 @@ def _arm_analysis(
         list(experiment.get("guardrails") or []),
         control_label=control_label,
         treatment_label=arm,
-        alpha=alpha,
+        alpha=guardrail_alpha,
+        cluster_col=cluster_col,
     )
+    for row in guardrails:
+        gaps = row.get("n_missing_control", 0) + row.get("n_missing_treatment", 0)
+        if gaps:
+            warnings.append(
+                f"Guardrail '{row['metric']}' is missing for {gaps} users, who were left out of it."
+            )
 
     # Business projections need traffic (and, for money, a value per unit) from
     # the analyst. Nothing is assumed. Projections use the oriented improvement,
@@ -559,13 +718,15 @@ def analyze_experiment(
     experiment: dict[str, Any],
     expected_allocation: dict[str, float] | None = None,
     seed: int = 42,
-    prior_looks: list[dict[str, int]] | None = None,
+    prior_looks: list[dict[str, Any]] | None = None,
+    results_seen: bool = False,
 ) -> dict[str, Any]:
     """Quality checks, inference, and the decision for one dataset.
 
     ``prior_looks`` holds the cumulative counts of earlier looks (the
     ``current_look`` of earlier results) and is used only with the
-    ``obrien_fleming`` stopping rule.
+    ``obrien_fleming`` stopping rule. ``results_seen`` says that a smaller part of the
+    data was analysed before; a fixed-horizon sample may then not outgrow its plan.
     """
     control_label = str(experiment.get("control_label", "control"))
     metric = str(experiment.get("primary_metric", "converted"))
@@ -574,19 +735,14 @@ def analyze_experiment(
         raise ValidationError(f"metric_type must be one of {sorted(SUPPORTED_METRIC_TYPES)}")
     unit_col = str(experiment.get("randomization_unit", "user_id"))
     alpha = float(experiment.get("alpha", 0.05))
-    higher_is_better = _as_bool(experiment.get("higher_is_better"), default=True)
+    higher_is_better = as_bool(experiment.get("higher_is_better"), default=True)
     alternative = str(experiment.get("alternative") or "two-sided")
     check_direction(alternative, higher_is_better)
     expected_allocation = expected_allocation or experiment.get("expected_allocation")
+    experiment = {**experiment, "expected_allocation": expected_allocation}
     arms = treatment_arms(experiment, control_label, expected_allocation)
     stopping_rule = str(experiment.get("stopping_rule") or "fixed_horizon")
-    check_stopping_rule(
-        stopping_rule,
-        metric_type=metric_type,
-        n_arms=len(arms),
-        unit_col=unit_col,
-        alternative=alternative,
-    )
+    check_plan(experiment, n_arms=len(arms))
 
     if metric_type != "ratio" and metric not in frame.columns:
         raise ValidationError(f"primary metric column '{metric}' is not in the dataset")
@@ -595,15 +751,12 @@ def analyze_experiment(
 
     frame = normalize_types(frame, numeric=() if metric_type == "ratio" else (metric,))
     _require_numeric(frame, metric=metric, metric_type=metric_type)
+    if metric_type == "ratio":
+        for col in RATIO_COLUMNS:
+            if col not in frame.columns:
+                raise ValidationError(f"ratio metrics require a '{col}' column")
 
-    quality = run_quality_checks(
-        frame,
-        expected_allocation=expected_allocation,
-        randomization_unit=unit_col,
-        observation_unit=str(experiment.get("observation_unit", "user_id")),
-        primary_metric=None if metric_type == "ratio" else metric,
-        binary_metrics=(metric,) if metric_type == "binary" else (),
-    )
+    quality = check_quality(frame, experiment, expected_allocation)
 
     extra = _unit_aggregations(
         frame, experiment, metric=metric, metric_type=metric_type, unit_col=unit_col
@@ -626,18 +779,25 @@ def analyze_experiment(
                 f"Arms {too_small} need at least two units each; found variants {variants_present}."
             )
         return _invalid_result(experiment, quality, units, warnings, seed)
+    if "infinite_values" in quality["blocking_checks"]:
+        return _invalid_result(experiment, quality, units, warnings, seed)
 
     clustered = unit_col != "user_id"
-    comparison = compare_arms(
-        units,
-        metric=metric,
-        metric_type=metric_type,
-        unit_col=unit_col,
-        control_label=control_label,
-        treatment_labels=arms,
-        alpha=alpha,
-        alternative=alternative,
-    )
+    try:
+        comparison = compare_arms(
+            units,
+            metric=metric,
+            metric_type=metric_type,
+            unit_col=unit_col,
+            control_label=control_label,
+            treatment_labels=arms,
+            alpha=alpha,
+            alternative=alternative,
+        )
+    except ExperimentIQError:
+        if quality["blocks_decision"]:
+            return _invalid_result(experiment, quality, units, warnings, seed)
+        raise
     tests = comparison["tests"]
     family = comparison["family"]
     first = tests[arms[0]][0]
@@ -659,7 +819,17 @@ def analyze_experiment(
             planned=int(planned) if planned else None,
             alpha=alpha,
             higher_is_better=higher_is_better,
+            schedule=parse_schedule(experiment.get("information_fractions")),
+            data_version=experiment.get("data_version"),
         )
+    design_problems = []
+    if (
+        stopping_rule == "fixed_horizon"
+        and results_seen
+        and planned
+        and n_analysis_units > (1 + MAX_OVERRUN) * int(planned)
+    ):
+        design_problems.append("SAMPLE_GREW_AFTER_INTERIM_RESULTS")
     family_by_arm = {} if family is None else {r["label"]: r for r in family["results"]}
 
     def _run_arm(arm: str, detailed: bool) -> tuple[dict[str, Any], Decision]:
@@ -679,6 +849,8 @@ def analyze_experiment(
             higher_is_better=higher_is_better,
             seed=seed,
             detailed=detailed,
+            guardrail_alpha=alpha if sequential is None else sequential["guardrail_alpha"],
+            cluster_col=unit_col if clustered else None,
         )
         bayes = secondary["bayesian"]
         multiple = None
@@ -687,10 +859,10 @@ def analyze_experiment(
         decision = decide(
             quality=quality,
             frequentist=freq.to_dict(),
-            bayesian=None
-            if bayes is None
-            else (bayes if metric_type == "binary" else bayes.get("overall")),
+            bayesian=None if bayes is None else bayes.get("overall", bayes),
+            bayesian_supported=not (clustered or metric_type == "ratio"),
             guardrails=secondary["guardrails"],
+            planned_guardrails=list(experiment.get("guardrails") or []),
             planned_sample_size=int(planned) if planned else None,
             observed_sample_size=n_analysis_units,
             policy=policy,
@@ -699,6 +871,7 @@ def analyze_experiment(
             multiple_testing=multiple,
             preregistered=bool(experiment.get("preregistered", False)),
             higher_is_better=higher_is_better,
+            design_problems=design_problems,
         )
         return secondary, decision
 
@@ -809,7 +982,7 @@ def _arm_row(
         if overall is None
         else overall.get("probability_of_superiority"),
         "guardrails_ok": all(
-            g.get("non_inferior", True) and not g.get("harm") for g in secondary["guardrails"]
+            guardrail_problem(g) is None and not g.get("harm") for g in secondary["guardrails"]
         ),
         "decision": decision.label.value,
         "reason_codes": decision.reason_codes,

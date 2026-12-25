@@ -23,6 +23,14 @@ SOURCES = {
         "url": "https://raw.githubusercontent.com/ryanschaub/Mobile-Games-A-B-Testing-with-Cookie-Cats/master/cookie_cats.csv",
         "filename": "cookie_cats.csv",
     },
+    "upworthy": {
+        "url": "https://osf.io/download/3vqmp/",
+        "filename": "upworthy_exploratory_packages.csv",
+    },
+    "online_retail": {
+        "url": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+        "filename": "online_retail_II.zip",
+    },
     "asos": {
         "url": "https://osf.io/62t7f/download",
         "filename": "asos_digital_experiments_dataset.parquet",

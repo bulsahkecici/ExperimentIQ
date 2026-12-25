@@ -4,23 +4,42 @@ Each method lists the estimand, assumptions, and when not to use it. All
 confirmatory inference runs at the randomization unit after event rows are
 aggregated.
 
-## Two-proportion z-test
+## Two proportions
 
 - **Estimand:** difference in conversion rates.
-- **Test:** pooled standard error; **interval:** unpooled Wald interval.
+- **Test:** z-test with the pooled standard error. **Interval:** the score interval of
+  Mee (1984) with the restricted estimates of Farrington and Manning (1990), which is
+  the set of differences that the score test does not reject.
+- **Few conversions:** if any cell of the 2 x 2 table is expected to hold fewer than 5
+  users, or the arms are so unequal that the skewness of the statistic exceeds 0.18 (an
+  error of half a percentage point in one tail), the p-value comes from Fisher's exact test and the interval from the
+  Clopper-Pearson limits of the two rates (each at level 1 − α/4 per side, so the
+  difference is covered with at least 1 − α). Both are conservative.
 - **Missing outcomes** are dropped before counting, so n, successes, and rates
   refer to the same units. Missing primary outcomes block the decision in the
   quality checks because attrition can bias the comparison.
-- **Do not use:** on event rows when randomization is by user; with very small
-  counts (use Fisher's exact test).
+- **Do not use:** on event rows when randomization is by user.
 - Reference: Fleiss, Levin, Paik, *Statistical Methods for Rates and Proportions*.
 
 ## Welch t-test, Mann-Whitney, permutation
 
-- Welch compares means without assuming equal variances (Welch, 1947).
+- Welch compares means without assuming equal variances (Welch, 1947). Below 30 units
+  per arm the result is reported but cannot lead to `SHIP`.
+- **Skewed metrics with unequal arms.** The mean of a small arm is itself skewed. With equal
+  arms this cancels in the difference; with 1,800 and 200 users it does not, and the t-test
+  finds far too many differences in the direction of the small arm. The engine computes the
+  skewness of the difference from all users. Above 1/√355, the rule of Kohavi et al. (2014),
+  the reference distribution comes from random reassignments of the users: a permutation test
+  of the Welch statistic. It is exact when both arms have the same distribution (Janssen,
+  1997) and asymptotically valid for the means otherwise (Chung and Romano, 2013); the
+  validation study measured 93.4% coverage in one such case. The
+  p-value and the interval use the same 1,999 or more reassignments with a fixed seed.
+  Guardrails on means work in the same way.
+- The permutation test needs a one-sided level of at least 0.001. Below it the primary test
+  cannot `SHIP` and a guardrail counts as not evaluated.
 - Mann-Whitney estimates stochastic superiority, not a median difference
   (Fay and Proschan, 2010).
-- Permutation tests use add-one smoothing for Monte Carlo p-values.
+- The separate permutation tests in the library use add-one smoothing for Monte Carlo p-values.
 
 ## Ratio metrics (delta method)
 
@@ -70,20 +89,25 @@ serious arm-level outcome (invalid data, then harm, then an incomplete sample,
 then inconclusive; `DO_NOT_SHIP` only if every arm is `DO_NOT_SHIP`). Segments and
 causal estimates are exploratory and computed for the recommended (or leading)
 arm. A Monte Carlo check with three arms under the global null gives a
-family-wise error rate of 0.0445 ± 0.0046 with Holm, against 0.122 without
+family-wise error rate of 0.0434 ± 0.0020 with Holm, against 0.123 without
 adjustment (`reports/SCIENTIFIC_VALIDATION_REPORT.md`).
 
 ## Ratio metrics
 
 The delta method linearizes the ratio of sums. Individual units may have a zero
 denominator (for example users without orders); only a positive total is
-required.
+required. If the linearized values are too skewed for arms of such different size (the same
+limit as for means), the result cannot lead to `SHIP`; there is no permutation version.
 
 ## Cluster randomization
 
 When `randomization_unit` is not `user_id` (for example `cluster_id`), the
 pipeline sums the metric and counts users per cluster and compares the ratio of
 totals with the delta method, so clusters, not users, are the independent units.
+Clusters may differ in size. Tests use the t distribution with Welch-Satterthwaite
+degrees of freedom, guardrails use the same cluster totals, and ratio metrics are
+summed per cluster. With fewer than 10 clusters in an arm nothing can `SHIP`. A user
+without a cluster, or a user id that appears in several clusters, blocks the analysis.
 The SRM test counts clusters as well, and a cluster that contains both variants
 blocks the analysis.
 
@@ -102,7 +126,9 @@ Each pre-registered guardrail is a non-inferiority test on a unit-level metric.
 Any numeric column can be used. Columns outside the standard schema are averaged
 per user (0/1 flags use the maximum) unless the guardrail sets `aggregation` to
 `mean`, `sum`, or `max`. Users with no recorded value are left out of the test;
-they are not counted as zero.
+they are not counted as zero. If values are missing more often in one arm (p < 0.01),
+the guardrail counts as not evaluated, which rules out `SHIP`.
+Rates use the score test against the margin, or an exact bound for small counts.
 
 - `non_inferior`: the one-sided test rejects "worse by at least `margin`".
 - `harm`: the whole 1 − 2α interval lies beyond −margin. Harm stops the
@@ -146,12 +172,33 @@ To use the boundaries in an experiment, pre-register it with
 `stopping_rule: "obrien_fleming"`. Each analysis of a larger cumulative dataset is
 then one look, at information fraction n / planned n; repeating the analysis on
 the same data does not add a look, and data that fail the quality checks take
-none. The timing of the looks must not depend on the results. The reported
+none. The reported
 interval is the repeated confidence interval, estimate ± b_k · SE with the
 boundary b_k of the current look (Jennison and Turnbull, 2000, chapter 9), so
 the practical threshold is also applied to a valid interval at an early stop. If
 enrolment runs past the planned size, that look spends the remaining alpha and
 the correlation between looks uses the actual sample sizes.
+
+**When may a look happen?** The spending function fixes how much alpha may be used up to
+each information fraction, and the boundary is computed from the looks that really took
+place. The number and times of the looks therefore need not be known in advance, as long
+as they do not depend on the results. An analyst who looks again *because* the last
+result was close breaks that condition. Two things follow:
+
+- `information_fractions` (for example `[0.2, 0.4, 0.6, 0.8, 1]`) freezes the times in the
+  pre-registration. A dataset within 5 percentage points of a planned look is accepted,
+  any other one is rejected before an effect is computed. The designer page always sets it.
+- Without a schedule the result carries a warning.
+
+**What a look must satisfy.** Every user of the earlier look is still present, in the same
+arm; neither arm shrinks; no conversion disappears; the same number of users with other
+data is rejected. Earlier looks are read from storage and never recomputed. After a stop
+for efficacy, harm or futility no further look is taken, so the decision, the estimate and
+the interval always belong to one look.
+
+**Guardrails at a look** are one-sided tests at α that are repeated as well. They use the
+one-sided level that the same spending function allows at that look, for non-inferiority
+and for harm.
 
 ## Multiple testing
 
@@ -172,7 +219,15 @@ treatment-versus-control comparisons (Bonferroni).
 ## Causal learners
 
 S/T/X/R-learners and cross-fitted AIPW estimate CATE or ATE on an honest
-holdout. Individual treatment effects are not observed. Results are exploratory.
+holdout. Individual treatment effects are not observed. Results are exploratory; see `CAUSAL_INFERENCE.md`.
+
+## One result per plan
+
+A pre-registered experiment is concluded by its first valid decision other than
+`CONTINUE_EXPERIMENT`. The same data can be analysed again (`reanalysis`), but other data
+are refused with HTTP 409. A fixed-horizon sample that was looked at early and then grew
+beyond 110% of the plan cannot `SHIP`, because the final size may have been chosen after
+seeing results.
 
 ## Decision rule
 
@@ -180,7 +235,8 @@ holdout. Individual treatment effects are not observed. Results are exploratory.
 condition failed:
 
 1. Data-quality checks pass (no SRM, no conflicting assignments, no leakage,
-   no missing primary outcomes, planned arms all populated).
+   no missing or infinite primary outcomes, no repeated events in summed metrics, no
+   users without a cluster, planned arms all populated).
 2. A frozen pre-registration exists.
 3. An explicit minimum practical effect (MPE) was registered.
 4. The planned sample size was reached, or a sequential efficacy boundary was
@@ -189,6 +245,10 @@ condition failed:
    lower bound exceeds the MPE.
 6. Every guardrail is shown non-inferior.
 7. Optional: Bayesian expected loss below a registered threshold.
+
+The rule fails closed. An interval, p-value, guardrail result or expected loss that the
+plan needs and that is missing, not finite or malformed counts against `SHIP`, and the
+reason code names it.
 
 A significant negative effect is `DO_NOT_SHIP`; a sequential harm crossing or a
 guardrail harm is `STOP_FOR_HARM`.

@@ -14,6 +14,7 @@ export function guardrailStatus(results: AnalysisResult | null): string {
   const guardrails = results.analysis?.guardrails ?? [];
   if (guardrails.length === 0) return "Not configured";
   if (guardrails.some((g) => g.harm)) return "Harm";
+  if (guardrails.some((g) => g.error)) return "Not evaluated";
   if (guardrails.some((g) => !g.non_inferior)) return "Not shown non-inferior";
   return "Non-inferior";
 }
@@ -22,6 +23,7 @@ const TONES: Record<string, Tone> = {
   Pass: "good",
   "Non-inferior": "good",
   "Not shown non-inferior": "warn",
+  "Not evaluated": "warn",
   Mismatch: "bad",
   Harm: "bad",
   SHIP: "good",

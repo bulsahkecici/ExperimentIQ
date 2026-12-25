@@ -6,27 +6,29 @@ import { useChartColors } from "../hooks/useChartColors";
 import { api } from "../services/api";
 import type { SampleSizeResult } from "../types/api";
 
+// Numbers stay text while they are edited, so a field can be empty; see `numbers` in onSubmit.
 type DesignForm = {
   name: string;
   hypothesis: string;
   metric_type: "binary" | "continuous" | "revenue";
   primary_metric: string;
-  baseline_rate: number;
-  baseline_mean: number;
-  std: number;
-  mde_absolute: number;
-  minimum_practical_effect: number;
-  alpha: number;
-  power: number;
-  allocation: number;
-  daily_traffic: number;
+  baseline_rate: string;
+  baseline_mean: string;
+  std: string;
+  mde_absolute: string;
+  minimum_practical_effect: string;
+  alpha: string;
+  power: string;
+  allocation: string;
+  daily_traffic: string;
   direction: "higher" | "lower";
   sided: "two-sided" | "one-sided";
   stopping_rule: "fixed_horizon" | "obrien_fleming";
+  planned_looks: number;
   control_label: string;
   treatment_labels: string;
   guardrail_metric: string;
-  guardrail_margin: number;
+  guardrail_margin: string;
   guardrail_direction: "higher" | "lower";
   monthly_users: string;
   revenue_per_conversion: string;
@@ -34,12 +36,17 @@ type DesignForm = {
 
 // Example values in the units of the chosen metric, applied when the type changes.
 const METRIC_DEFAULTS: Record<DesignForm["metric_type"], Partial<DesignForm>> = {
-  binary: { primary_metric: "converted", mde_absolute: 0.02, minimum_practical_effect: 0.005 },
-  continuous: { primary_metric: "session_count", baseline_mean: 5, std: 3, mde_absolute: 0.2, minimum_practical_effect: 0.05 },
-  revenue: { primary_metric: "revenue", baseline_mean: 20, std: 40, mde_absolute: 2, minimum_practical_effect: 0.5 },
+  binary: { primary_metric: "converted", mde_absolute: "0.02", minimum_practical_effect: "0.005" },
+  continuous: { primary_metric: "session_count", baseline_mean: "5", std: "3", mde_absolute: "0.2", minimum_practical_effect: "0.05" },
+  revenue: { primary_metric: "revenue", baseline_mean: "20", std: "40", mde_absolute: "2", minimum_practical_effect: "0.5" },
 };
 
+/** The plan as it was registered. Later edits of the form must not change what is shown. */
+type Registered = SampleSizeResult & { experiment_id: number; n_arms: number; planned_power: number };
+
 type NumberKey = "baseline_rate" | "baseline_mean" | "std" | "mde_absolute" | "minimum_practical_effect" | "alpha" | "power" | "allocation" | "daily_traffic" | "guardrail_margin";
+
+const lookTimes = (n: number) => Array.from({ length: n }, (_, i) => (i + 1) / n);
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
@@ -59,27 +66,29 @@ export function Designer() {
     hypothesis: "The new checkout increases conversion.",
     metric_type: "binary",
     primary_metric: "converted",
-    baseline_rate: 0.1,
-    baseline_mean: 20,
-    std: 40,
-    mde_absolute: 0.02,
-    minimum_practical_effect: 0.005,
-    alpha: 0.05,
-    power: 0.8,
-    allocation: 0.5,
-    daily_traffic: 8000,
+    baseline_rate: "0.1",
+    baseline_mean: "20",
+    std: "40",
+    mde_absolute: "0.02",
+    minimum_practical_effect: "0.005",
+    alpha: "0.05",
+    power: "0.8",
+    allocation: "0.5",
+    daily_traffic: "8000",
     direction: "higher",
     sided: "two-sided",
     stopping_rule: "fixed_horizon",
+    planned_looks: 5,
     control_label: "control",
     treatment_labels: "treatment",
     guardrail_metric: "",
-    guardrail_margin: 0.1,
+    guardrail_margin: "0.1",
     guardrail_direction: "higher",
     monthly_users: "",
     revenue_per_conversion: "",
   });
-  const [result, setResult] = useState<(SampleSizeResult & { experiment_id: number }) | null>(null);
+  const [result, setResult] = useState<Registered | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const colors = useChartColors();
 
@@ -97,18 +106,27 @@ export function Designer() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    setBusy(true);
+    setResult(null);
+    setError(null);
+    const numbers = {
+      mde: Number(form.mde_absolute),
+      alpha: Number(form.alpha),
+      power: Number(form.power),
+      allocation: Number(form.allocation),
+    };
     try {
       const design = await api.sampleSize({
         metric_type: form.metric_type,
-        ...(isRate ? { baseline_rate: form.baseline_rate } : { baseline_mean: form.baseline_mean, std: form.std }),
-        mde_absolute: form.mde_absolute,
-        alpha: form.alpha,
-        power: form.power,
-        allocation: form.allocation,
+        ...(isRate ? { baseline_rate: Number(form.baseline_rate) } : { baseline_mean: Number(form.baseline_mean), std: Number(form.std) }),
+        mde_absolute: numbers.mde,
+        alpha: numbers.alpha,
+        power: numbers.power,
+        allocation: numbers.allocation,
         alternative,
         higher_is_better: higherIsBetter,
         n_variants: treatmentArms.length + 1,
-        daily_traffic: form.daily_traffic,
+        daily_traffic: Number(form.daily_traffic),
       });
       const created = await api.createExperiment({
         name: form.name,
@@ -116,23 +134,24 @@ export function Designer() {
         primary_metric: form.primary_metric,
         metric_type: form.metric_type,
         planned_sample_size: design.n_total,
-        mde: form.mde_absolute,
-        alpha: form.alpha,
-        power: form.power,
-        minimum_practical_effect: form.minimum_practical_effect,
+        mde: numbers.mde,
+        alpha: numbers.alpha,
+        power: numbers.power,
+        minimum_practical_effect: Number(form.minimum_practical_effect),
         higher_is_better: higherIsBetter,
         control_label: controlArm,
         treatment_labels: treatmentArms,
         // A/B/n designs split traffic equally (the backend default).
         ...(treatmentArms.length === 1
-          ? { expected_allocation: { [controlArm]: 1 - form.allocation, [treatmentArms[0]]: form.allocation } }
+          ? { expected_allocation: { [controlArm]: 1 - numbers.allocation, [treatmentArms[0]]: numbers.allocation } }
           : {}),
         guardrails: form.guardrail_metric
-          ? [{ metric: form.guardrail_metric, margin: form.guardrail_margin, higher_is_better: form.guardrail_direction === "higher" }]
+          ? [{ metric: form.guardrail_metric, margin: Number(form.guardrail_margin), higher_is_better: form.guardrail_direction === "higher" }]
           : [],
         config: {
           planned_duration_days: design.duration?.planned_days,
           stopping_rule: form.stopping_rule,
+          ...(form.stopping_rule === "obrien_fleming" ? { information_fractions: lookTimes(form.planned_looks) } : {}),
           alternative,
           // Business projections are only made from values the analyst supplies.
           ...(form.monthly_users ? { monthly_users: Number(form.monthly_users) } : {}),
@@ -140,16 +159,17 @@ export function Designer() {
         },
       });
       await api.preregister(created.id);
-      setResult({ ...design, experiment_id: created.id });
-      setError(null);
+      setResult({ ...design, experiment_id: created.id, n_arms: treatmentArms.length, planned_power: numbers.power });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Design failed");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const number = (key: NumberKey, label: string, step: string, help?: string) => (
+  const number = (key: NumberKey, label: string, help?: string, min?: number) => (
     <Field label={label} help={help}>
-      <input className="input" type="number" step={step} value={form[key]} onChange={(e) => set(key, Number(e.target.value))} required />
+      <input className="input" type="number" step="any" min={min} value={form[key]} onChange={(e) => set(key, e.target.value)} required />
     </Field>
   );
 
@@ -158,7 +178,7 @@ export function Designer() {
       <form onSubmit={onSubmit}>
         <Group title="Experiment">
           <Field label="Name">
-            <input className="input" value={form.name} onChange={(e) => set("name", e.target.value)} required />
+            <input className="input" value={form.name} pattern=".*\S.*" title="The name cannot be blank." onChange={(e) => set("name", e.target.value)} required />
           </Field>
           <Field label="Hypothesis">
             <input className="input" value={form.hypothesis} onChange={(e) => set("hypothesis", e.target.value)} />
@@ -198,26 +218,26 @@ export function Designer() {
             </select>
           </Field>
           {isRate ? (
-            number("baseline_rate", "Baseline conversion rate", "0.001")
+            number("baseline_rate", "Baseline conversion rate")
           ) : (
             <>
-              {number("baseline_mean", "Baseline mean per user", "any")}
-              {number("std", "Standard deviation per user", "any", "Of the metric summed per user, from past data.")}
+              {number("baseline_mean", "Baseline mean per user")}
+              {number("std", "Standard deviation per user", "Of the metric summed per user, from past data.")}
             </>
           )}
         </Group>
         <Group title="Effect and sample">
-          {number("mde_absolute", "Minimum detectable effect (absolute improvement)", "any", "For a lower-is-better metric this is a reduction.")}
+          {number("mde_absolute", "Minimum detectable effect (absolute improvement)", "For a lower-is-better metric this is a reduction.", 0)}
           {number(
             "minimum_practical_effect",
             "Minimum practical effect (absolute improvement)",
-            "any",
             "SHIP requires the whole interval of the improvement to exceed this value.",
+            0,
           )}
-          {number("alpha", "Significance level (alpha)", "0.005")}
-          {number("power", "Power", "0.05")}
-          {number("allocation", "Treatment share of traffic", "0.05", "Two-arm designs only; A/B/n splits traffic equally.")}
-          {number("daily_traffic", "Daily eligible users", "100")}
+          {number("alpha", "Significance level (alpha)")}
+          {number("power", "Power")}
+          {number("allocation", "Treatment share of traffic", "Two-arm designs only; A/B/n splits traffic equally.")}
+          {number("daily_traffic", "Daily eligible users")}
           <Field label="Test">
             <select className="input" value={form.sided} onChange={(e) => set("sided", e.target.value as DesignForm["sided"])}>
               <option value="two-sided">two-sided</option>
@@ -233,12 +253,23 @@ export function Designer() {
               <option value="obrien_fleming">interim looks, O'Brien-Fleming boundaries</option>
             </select>
           </Field>
+          {form.stopping_rule === "obrien_fleming" && (
+            <Field label="Planned looks" help="Evenly spaced and frozen with the plan. The last one is at the full sample.">
+              <select className="input" value={form.planned_looks} onChange={(e) => set("planned_looks", Number(e.target.value))}>
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} looks: {lookTimes(n).map((t) => `${Math.round(t * 100)}%`).join(", ")} of the sample
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </Group>
         <Group title="Guardrail" note="A metric that must not get worse by more than the margin.">
           <Field label="Guardrail metric column (optional)">
             <input className="input" value={form.guardrail_metric} placeholder="e.g. session_count" onChange={(e) => set("guardrail_metric", e.target.value)} />
           </Field>
-          {number("guardrail_margin", "Guardrail non-inferiority margin", "any")}
+          {number("guardrail_margin", "Guardrail non-inferiority margin", undefined, 0)}
           <Field label="Better direction of the guardrail">
             <select
               className="input"
@@ -268,8 +299,8 @@ export function Designer() {
           )}
         </Group>
         <div className="border-t border-line pt-6">
-          <button className="btn-primary" type="submit">
-            Calculate sample size and pre-register
+          <button className="btn-primary" type="submit" disabled={busy}>
+            {busy ? "Pre-registering…" : "Calculate sample size and pre-register"}
           </button>
         </div>
       </form>
@@ -279,14 +310,14 @@ export function Designer() {
             title={`Experiment #${result.experiment_id} is pre-registered`}
             note={
               "The analysis plan is now frozen." +
-              (treatmentArms.length > 1 ? ` ${treatmentArms.length} arms, alpha per comparison ${result.alpha_per_comparison}.` : "")
+              (result.n_arms > 1 ? ` ${result.n_arms} arms, alpha per comparison ${result.alpha_per_comparison}.` : "")
             }
           >
             <Figures
               items={[
                 ["Total sample size", fmtCount(result.n_total)],
                 ["Control", fmtCount(result.n_control)],
-                [treatmentArms.length > 1 ? "Each treatment arm" : "Treatment", fmtCount(result.n_treatment)],
+                [result.n_arms > 1 ? "Each treatment arm" : "Treatment", fmtCount(result.n_treatment)],
                 ["Planned days", result.duration?.planned_days ?? "—"],
               ]}
             />
@@ -308,16 +339,16 @@ export function Designer() {
                 xaxis: { title: { text: "true improvement (absolute)" } },
                 yaxis: { title: { text: "power" }, range: [0, 1.02], tickformat: ".0%" },
                 shapes: [
-                  { type: "line", xref: "paper", x0: 0, x1: 1, y0: form.power, y1: form.power, line: { color: colors.muted, width: 1.5, dash: "dash" } },
+                  { type: "line", xref: "paper", x0: 0, x1: 1, y0: result.planned_power, y1: result.planned_power, line: { color: colors.muted, width: 1.5, dash: "dash" } },
                 ],
                 annotations: [
                   {
                     xref: "paper",
                     x: 0,
-                    y: form.power,
+                    y: result.planned_power,
                     xanchor: "left",
                     yanchor: "bottom",
-                    text: `planned power ${Math.round(form.power * 100)}%`,
+                    text: `planned power ${+(result.planned_power * 100).toFixed(2)}%`,
                     showarrow: false,
                     font: { color: colors.muted, size: 12 },
                   },

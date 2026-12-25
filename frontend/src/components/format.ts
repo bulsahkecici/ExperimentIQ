@@ -15,6 +15,11 @@ export function fmtMoney(value: unknown): string {
     : "—";
 }
 
+/** A confidence level: 0.95 is "95%", 0.975 is "97.5%". */
+export function fmtLevel(level: number): string {
+  return `${Math.round(level * 1000) / 10}%`;
+}
+
 /** p-values below the display precision are shown as a bound, never as zero. */
 export function fmtP(value: unknown, digits = 4): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";

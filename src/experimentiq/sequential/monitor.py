@@ -53,6 +53,18 @@ def sequential_monitor(
     totals = [int(look["n_control"]) + int(look["n_treatment"]) for look in looks]
     if any(b <= a for a, b in zip(totals, totals[1:], strict=False)):
         raise ValidationError("looks must be cumulative with strictly increasing sample sizes")
+    for i, (before, after) in enumerate(zip(looks, looks[1:], strict=False), start=2):
+        for arm in ("control", "treatment"):
+            if after[f"n_{arm}"] < before[f"n_{arm}"]:
+                raise ValidationError(
+                    f"look {i} has fewer {arm} users than the look before it; "
+                    "looks must be cumulative"
+                )
+            if after[f"conversions_{arm}"] < before[f"conversions_{arm}"]:
+                raise ValidationError(
+                    f"look {i} has fewer {arm} conversions than the look before it; "
+                    "looks must be cumulative"
+                )
     if totals[-1] > planned_n_total and not allow_overrun:
         raise ValidationError(
             "observed sample exceeds planned_n_total; the information fraction would exceed 1"
@@ -81,7 +93,12 @@ def sequential_monitor(
         boundary = bounds["z_boundaries"][i]
         z = z if higher_is_better else -z  # oriented so that positive = improvement
         status = "continue"
-        if z >= boundary:
+        # The boundaries assume a normal statistic. With too few expected
+        # conversions a look is recorded but cannot stop the experiment.
+        valid = bool(result.extras["valid_approximation"])
+        if not valid:
+            reason = f"Look {i + 1} has too few conversions for the boundary to apply."
+        elif z >= boundary:
             status, decision = "stop_efficacy", "STOP_EFFICACY"
             reason = f"Efficacy boundary crossed at look {i + 1}."
         elif z <= -boundary:
@@ -102,6 +119,7 @@ def sequential_monitor(
                 "alpha_spent": bounds["alpha_spent_cumulative"][i],
                 "estimate": result.estimate,
                 "status": status,
+                "valid_approximation": valid,
             }
         )
         if stop_look is not None:

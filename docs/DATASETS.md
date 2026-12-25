@@ -1,6 +1,7 @@
 # Datasets
 
-Links and licenses were last checked on 2026-12-22 (Cookie Cats: 2026-12-24).
+Links and licenses were last checked on 2026-12-22 (Cookie Cats: 2026-12-24;
+Upworthy and Online Retail II: 2026-12-25).
 
 ## Support status
 
@@ -8,6 +9,8 @@ Links and licenses were last checked on 2026-12-22 (Cookie Cats: 2026-12-24).
 | --- | --- | --- |
 | Hillstrom MineThatData | yes | **yes**, via `experimentiq prepare-hillstrom` |
 | Cookie Cats | yes | **yes**, directly: map `version` to `variant` |
+| Upworthy Research Archive | yes | **yes**, one test at a time via `experimentiq prepare-upworthy` |
+| Online Retail II | yes | only as A/A or simulated-lift data via `experimentiq prepare-online-retail`; it is not an experiment |
 | ASOS Digital Experiments | yes | no: experiment-level daily summaries, not unit-level rows |
 | Criteo Uplift v2.1 | yes (Hugging Face mirror) | no adapter: ~14M rows exceed the upload limit; use the engine's causal functions directly in Python |
 | Synthetic generator | n/a | yes (demo and validation) |
@@ -52,6 +55,35 @@ In the designer set the primary metric to `retention_7`, the control label to
 `gate_30`, and the treatment label to `gate_40`. After the upload, map `version`
 to `variant` (`userid` is matched automatically). Result: day-7 retention
 -0.82 pp, 95% CI [-1.33, -0.31] pp, p = 0.0016, `DO_NOT_SHIP`. SRM p = 0.009.
+
+### Upworthy end to end
+
+```bash
+.venv/bin/python scripts/download_datasets.py upworthy
+.venv/bin/experimentiq prepare-upworthy --test-id 54335ae5d2cea786b800000a
+```
+
+This writes one row per viewer to `data/processed/`. In the designer set the primary
+metric to `clicked`, the control label to `package_1`, and list `package_2` to
+`package_9` as treatment arms. Result: `INCONCLUSIVE`, smallest Holm p = 0.096.
+
+`experimentiq case-study upworthy` checks all 4,873 tests; see the
+[Upworthy report](../reports/UPWORTHY_REPORT.md).
+
+### Online Retail II end to end
+
+Reading the workbook needs the `datasets` extra, which `make setup` installs.
+
+```bash
+.venv/bin/python scripts/download_datasets.py online_retail
+.venv/bin/experimentiq prepare-online-retail --seed 42              # A/A test
+.venv/bin/experimentiq prepare-online-retail --seed 42 --lift 0.2   # simulated +20%
+```
+
+Both write `data/processed/online_retail_split.csv`, with `revenue` as the primary metric
+and `pre_experiment_revenue` as the CUPED covariate. The variants are drawn at random by
+this command; do not present the result as an effect measured at the retailer. See the
+[Online Retail II report](../reports/ONLINE_RETAIL_REPORT.md).
 
 ### Your own data
 
@@ -119,7 +151,32 @@ to `variant` (`userid` is matched automatically). Result: day-7 retention
 - **Limitations:** the split is slightly uneven (SRM p = 0.009), and one player has 49,854 rounds, which inflates the variance of the mean.
 - **Supported analyses:** two-arm comparison of all three outcomes.
 
-## 5. Synthetic generator
+## 5. Upworthy Research Archive (exploratory packages)
+
+- **Source:** Matias, Munger, Le Quere, Ebersole, Scientific Data, 2021. https://osf.io/jd64p/
+- **Download:** https://osf.io/download/3vqmp/ (`upworthy-archive-exploratory-packages-03.12.2020.csv`).
+- **Checked 2026-12-25:** 14,260,949 bytes, SHA-256 `8368313b060f4015a0c6fb34e6d788163cee29554144aba9390b14922eb9d8ce`, equal to the hash published by OSF.
+- **License:** CC BY 4.0.
+- **Size:** 22,666 packages in 4,873 tests, January 2013 to April 2015.
+- **Schema:** one row per package with test ID, headline, image ID, viewers (`impressions`), and `clicks`.
+- **Treatment:** the package. There is no control; the package created first is used as the reference.
+- **Randomization:** viewers were assigned to packages at random. The maintainers advise against using tests created from 2013-06-25 to 2014-01-10, where the assignment was faulty.
+- **Limitations:** totals only, no viewer-level rows, and packages that look identical differ more often than chance allows.
+- **Supported analyses:** split check and Holm-corrected comparisons for every test; the full pipeline for one test.
+
+## 6. Online Retail II
+
+- **Source:** Chen, D. (2012), UCI Machine Learning Repository, DOI 10.24432/C5CG6D.
+- **Download:** https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip
+- **Checked 2026-12-25:** 45,622,418 bytes, SHA-256 `572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb`.
+- **License:** CC BY 4.0.
+- **Size:** 1,067,371 invoice lines, 2009-12-01 to 2011-12-09, in two sheets. The sheets share 22,523 lines (2010-12-01 to 2010-12-09), which are counted once.
+- **Treatment:** none. The adapter assigns customers at random.
+- **Outcomes:** net revenue per customer and whether the customer ordered, December 2010 to February 2011.
+- **Limitations:** observational sales data from one wholesaler; 23% of lines have no customer ID.
+- **Supported analyses:** A/A tests, tests with a simulated lift, and CUPED with real pre-period spend.
+
+## 7. Synthetic generator
 
 - **Source:** `experimentiq.simulation.generator`
 - **License:** MIT (this repository)

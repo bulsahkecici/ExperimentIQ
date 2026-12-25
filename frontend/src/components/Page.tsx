@@ -1,19 +1,19 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { ErrorBanner } from "./ErrorBanner";
-import { sectionOf } from "./navigation";
+import { scrollToCurrent, sectionOf } from "./navigation";
 
 type PageProps = { title: string; lead?: ReactNode; error?: string | null; action?: ReactNode; children?: ReactNode };
 
 /** Page header (title, action, tabs of the current section) and the page body. */
 export function Page({ title, lead, error = null, action, children }: PageProps) {
-  const tabs = sectionOf(useLocation().pathname)?.pages ?? [];
+  const { pathname, search } = useLocation();
+  const tabs = sectionOf(pathname)?.pages ?? [];
   const tabBar = useRef<HTMLElement>(null);
-  // On narrow screens the tab bar scrolls; keep the current tab in view.
+  useEffect(() => scrollToCurrent(tabBar.current), []);
   useEffect(() => {
-    const active = tabBar.current?.querySelector<HTMLElement>("[aria-current]");
-    if (tabBar.current && active) tabBar.current.scrollLeft = active.offsetLeft - tabBar.current.offsetLeft - 48;
-  }, []);
+    document.title = `${title} | ExperimentIQ`;
+  }, [title]);
   return (
     <>
       <div className="bg-band text-white">
@@ -30,7 +30,8 @@ export function Page({ title, lead, error = null, action, children }: PageProps)
               {tabs.map((tab) => (
                 <NavLink
                   key={tab.to}
-                  to={tab.to}
+                  // The query names the experiment on the result pages; the tabs keep it.
+                  to={{ pathname: tab.to, search }}
                   className={({ isActive }) =>
                     `whitespace-nowrap rounded-t-[3px] px-3 py-2 text-sm ${isActive ? "bg-page font-semibold text-ink" : "hover:underline"}`
                   }
@@ -101,6 +102,6 @@ export function Field({ label, help, children }: { label: ReactNode; help?: stri
   );
 }
 
-export function Empty({ text }: { text: string }) {
+export function Empty({ text }: { text: ReactNode }) {
   return <p className="border-y border-line py-6 text-muted">{text}</p>;
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from scipy.stats import chi2_contingency, ks_2samp
 
@@ -146,6 +147,145 @@ def _variant_and_srm_findings(
     return findings
 
 
+RATIO_COLUMNS = ("ratio_numerator", "ratio_denominator")
+MAX_MISSING_ASSIGNED = 0.01
+
+
+def _metric_value_findings(
+    frame: pd.DataFrame, metrics: tuple[str, ...], *, ratio: bool
+) -> list[QualityFinding]:
+    """Values that no estimate can use: infinities and impossible ratio parts."""
+    findings: list[QualityFinding] = []
+    numeric = [c for c in metrics if c in frame.columns and pd.api.types.is_numeric_dtype(frame[c])]
+    infinite = {c: int(np.isinf(frame[c].astype(float)).sum()) for c in numeric}
+    infinite = {c: n for c, n in infinite.items() if n}
+    if infinite:
+        findings.append(
+            _finding(
+                "infinite_values",
+                Severity.CRITICAL,
+                f"Infinite values in {sorted(infinite)}.",
+                {"n_infinite": infinite},
+                blocks=True,
+            )
+        )
+    if ratio and set(RATIO_COLUMNS) <= set(numeric):
+        complete = frame.dropna(subset=list(RATIO_COLUMNS))
+        users = complete.groupby("user_id")[list(RATIO_COLUMNS)].sum()
+        n_negative = int((frame["ratio_denominator"] < 0).sum())
+        orphans = (users["ratio_denominator"] == 0) & (users["ratio_numerator"] != 0)
+        if n_negative or orphans.any():
+            findings.append(
+                _finding(
+                    "invalid_metrics",
+                    Severity.CRITICAL,
+                    (
+                        f"{n_negative} negative denominators and {int(orphans.sum())} users with "
+                        "a numerator but no denominator."
+                    ),
+                    {"n_negative": n_negative, "n_without_denominator": int(orphans.sum())},
+                    blocks=True,
+                )
+            )
+    return findings
+
+
+def _repeated_event_findings(frame: pd.DataFrame, additive: bool) -> list[QualityFinding]:
+    """Events that were logged twice are counted twice by summed metrics."""
+    if "event_id" in frame.columns and frame["event_id"].notna().any():
+        known = frame.loc[frame["event_id"].notna(), "event_id"]
+        repeated, basis = int(known.duplicated().sum()), "event_id"
+        message = f"{repeated} rows repeat an earlier event_id."
+    else:
+        repeated, basis = int(frame.duplicated().sum()), "identical rows"
+        message = f"{repeated} fully duplicated rows."
+    if not repeated:
+        return []
+    if not additive:
+        return [
+            _finding("duplicate_records", Severity.WARNING, message, {"duplicate_rows": repeated})
+        ]
+    return [
+        _finding(
+            "duplicate_events",
+            Severity.CRITICAL,
+            (
+                f"{message} The metric is added up per user, so repeated events count twice. "
+                "Remove them, or add an event_id column if they are separate events."
+            ),
+            {"duplicate_rows": repeated, "basis": basis},
+            blocks=True,
+        )
+    ]
+
+
+def _missing_unit_findings(
+    observed: Mapping[Any, int], assigned: Mapping[str, int]
+) -> list[QualityFinding]:
+    """Compare the units in the data with the assignment log (intention to treat)."""
+    log = {str(k): int(v) for k, v in assigned.items()}
+    present = {arm: int(observed.get(arm, 0)) for arm in log}
+    lost = {arm: log[arm] - present[arm] for arm in log}
+    if not any(lost.values()):
+        return []
+    details = {"assigned": log, "in_data": present, "missing": lost}
+    if min(lost.values()) < 0:
+        return [
+            _finding(
+                "missing_assigned_units",
+                Severity.CRITICAL,
+                "The data contain more units than were assigned.",
+                details,
+                blocks=True,
+            )
+        ]
+    table = [[lost[arm], present[arm]] for arm in log if log[arm] > 0]
+    uneven = len(table) > 1 and chi2_contingency(table)[1] < 0.01
+    worst = max(lost[arm] / log[arm] for arm in log if log[arm] > 0)
+    blocks = bool(uneven or worst > MAX_MISSING_ASSIGNED)
+    return [
+        _finding(
+            "missing_assigned_units",
+            Severity.CRITICAL if blocks else Severity.WARNING,
+            (
+                f"{sum(lost.values())} assigned units are not in the data (at most {worst:.1%} of "
+                "an arm). Include every assigned unit, with 0 for those without activity."
+            ),
+            details,
+            blocks=blocks,
+        )
+    ]
+
+
+def _window_findings(frame: pd.DataFrame, days: float) -> list[QualityFinding]:
+    """Users who entered too late to be observed for the whole planned window."""
+    if not {"assignment_timestamp", "event_timestamp"} <= set(frame.columns):
+        return [
+            _finding(
+                "observation_window_not_verified",
+                Severity.WARNING,
+                "The plan sets an observation window, but the data have no timestamps to check it.",
+            )
+        ]
+    end = frame[["assignment_timestamp", "event_timestamp"]].max().max()
+    entered = frame.groupby("user_id")["assignment_timestamp"].min()
+    late = int((entered + pd.Timedelta(days=days) > end).sum())
+    if not late:
+        return []
+    return [
+        _finding(
+            "incomplete_observation_windows",
+            Severity.CRITICAL,
+            (
+                f"{late} users were observed for less than {days:g} days. Wait for their window "
+                "to end, or analyse only the users assigned early enough."
+            ),
+            {"n_users": late, "window_days": days, "data_end": str(end)},
+            blocks=True,
+        )
+    ]
+
+
 def run_quality_checks(
     frame: pd.DataFrame,
     expected_allocation: dict[str, float] | None = None,
@@ -154,6 +294,10 @@ def run_quality_checks(
     srm_alpha: float = 0.001,
     primary_metric: str | None = "converted",
     binary_metrics: tuple[str, ...] = ("converted",),
+    ratio: bool = False,
+    additive: bool = False,
+    assigned_counts: Mapping[str, int] | None = None,
+    observation_window_days: float | None = None,
 ) -> dict[str, Any]:
     """Run validity checks on an experiment table.
 
@@ -165,6 +309,12 @@ def run_quality_checks(
     Sample ratios are tested on ``randomization_unit``. Users in the same
     cluster are assigned together, so a chi-square test on user counts would
     reject valid cluster-randomized experiments.
+
+    ``ratio`` means that the primary metric is ``ratio_numerator`` over
+    ``ratio_denominator``. ``additive`` means that a metric in the plan is summed or
+    averaged over event rows, so that repeated events would change it.
+    ``assigned_counts`` are the units per arm in the assignment log, and
+    ``observation_window_days`` the planned follow-up of each user.
     """
     findings: list[QualityFinding] = []
     missing_required = [c for c in ("user_id", "variant") if c not in frame.columns]
@@ -200,12 +350,13 @@ def run_quality_checks(
             )
         )
 
+    outcomes = RATIO_COLUMNS if ratio else tuple(m for m in (primary_metric,) if m)
     missing = frame.isna().mean().sort_values(ascending=False)
     missing_cols = {col: float(rate) for col, rate in missing.items() if rate > 0}
     if missing_cols:
         critical_missing = any(
             col in missing_cols and missing_cols[col] > 0
-            for col in ["user_id", "variant", primary_metric]
+            for col in ["user_id", "variant", *outcomes]
         )
         findings.append(
             _finding(
@@ -217,16 +368,8 @@ def run_quality_checks(
             )
         )
 
-    duplicate_rows = int(frame.duplicated().sum())
-    if duplicate_rows:
-        findings.append(
-            _finding(
-                "duplicate_records",
-                Severity.WARNING,
-                f"{duplicate_rows} fully duplicated rows.",
-                {"duplicate_rows": duplicate_rows},
-            )
-        )
+    findings.extend(_metric_value_findings(frame, outcomes, ratio=ratio))
+    findings.extend(_repeated_event_findings(frame, additive))
 
     assignment_nunique = frame.groupby("user_id")["variant"].nunique()
     conflicted = assignment_nunique[assignment_nunique > 1]
@@ -243,6 +386,32 @@ def run_quality_checks(
 
     srm_unit = randomization_unit if randomization_unit in frame.columns else "user_id"
     if srm_unit != "user_id":
+        clusters_per_user = frame.groupby("user_id")[srm_unit].nunique()
+        n_without = int((clusters_per_user == 0).sum())
+        if n_without:
+            findings.append(
+                _finding(
+                    "missing_randomization_unit",
+                    Severity.CRITICAL,
+                    f"{n_without} users have no {srm_unit}, so their cluster is unknown.",
+                    {"randomization_unit": srm_unit, "n_users": n_without},
+                    blocks=True,
+                )
+            )
+        n_several = int((clusters_per_user > 1).sum())
+        if n_several:
+            findings.append(
+                _finding(
+                    "users_in_several_clusters",
+                    Severity.CRITICAL,
+                    (
+                        f"{n_several} user ids appear in more than one {srm_unit}. "
+                        "A user id must name one person across all clusters."
+                    ),
+                    {"randomization_unit": srm_unit, "n_users": n_several},
+                    blocks=True,
+                )
+            )
         arms_per_cluster = frame.groupby(srm_unit)["variant"].nunique()
         n_split = int((arms_per_cluster > 1).sum())
         if n_split:
@@ -296,6 +465,8 @@ def run_quality_checks(
         .to_dict()
     )
     findings.extend(_variant_and_srm_findings(counts, expected_allocation, srm_alpha))
+    if assigned_counts:
+        findings.extend(_missing_unit_findings(counts, assigned_counts))
 
     for binary_col in binary_metrics:
         if binary_col not in frame.columns:
@@ -411,7 +582,9 @@ def run_quality_checks(
             )
         )
 
-    if "event_timestamp" in frame.columns and "assignment_timestamp" in frame.columns:
+    if observation_window_days:
+        findings.extend(_window_findings(frame, float(observation_window_days)))
+    elif "event_timestamp" in frame.columns and "assignment_timestamp" in frame.columns:
         window = (
             pd.to_datetime(frame["event_timestamp"], utc=True, errors="coerce")
             - pd.to_datetime(frame["assignment_timestamp"], utc=True, errors="coerce")

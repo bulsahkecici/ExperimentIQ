@@ -1,0 +1,16 @@
+[
+  {
+    "package": "pillow",
+    "id": "CVE-2026-137940",
+    "scopes": ["shipped", "optional"],
+    "expires": "2027-02-28",
+    "reason": "Only ImageMath division with a crafted image crashes. Pillow comes with reportlab for the PDF report; the application opens no images and never loads ImageMath (tests/test_dependency_audit.py). Fixed upstream for 13.1.0, which is not released yet."
+  },
+  {
+    "package": "lightgbm",
+    "id": "CVE-2026-92786",
+    "scopes": ["optional"],
+    "expires": "2027-02-28",
+    "reason": "Needs a crafted LightGBM model file. It comes with econml in the optional 'causal' extra, which neither the Docker image nor CI installs, and the application loads no model files. No fixed release exists."
+  }
+]

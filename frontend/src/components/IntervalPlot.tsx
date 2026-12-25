@@ -48,7 +48,7 @@ export function IntervalPlot({ rows, isRate, threshold }: Props) {
       layout={{
         height: 120 + 44 * rows.length,
         margin: { t: 32, r: 16, b: 64, l: 24 },
-        xaxis: { title: { text: `treatment − control${isRate ? ", percentage points" : ""}` }, showgrid: false, ticks: "outside", tickcolor: colors.grid },
+        xaxis: { title: { text: `treatment − control${isRate ? " (pp)" : ""}` }, showgrid: false, ticks: "outside", tickcolor: colors.grid },
         yaxis: { type: "category", categoryorder: "array", categoryarray: [...names].reverse(), showgrid: false, ticks: "", tickfont: { color: colors.ink } },
         shapes: lines.map((line, i) => ({
           type: "line",

@@ -12,6 +12,18 @@
     "bytes": 2707297
   },
   {
+    "name": "upworthy",
+    "status": "downloaded",
+    "path": "data/raw/upworthy_exploratory_packages.csv",
+    "bytes": 14260949
+  },
+  {
+    "name": "online_retail",
+    "status": "downloaded",
+    "path": "data/raw/online_retail_II.zip",
+    "bytes": 45622418
+  },
+  {
     "name": "asos",
     "status": "downloaded",
     "path": "data/raw/asos_digital_experiments_dataset.parquet",

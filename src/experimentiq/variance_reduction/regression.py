@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 import statsmodels.formula.api as smf
 
+from experimentiq.data_quality.covariates import check_covariates
 from experimentiq.exceptions import ValidationError
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -21,9 +22,6 @@ def regression_adjust(
     treatment_label: str = "treatment",
     control_label: str = "control",
 ) -> dict[str, Any]:
-    for cov in covariates:
-        if cov.startswith("post_"):
-            raise ValidationError("Post-treatment covariates are not allowed in adjustment.")
     # Column names are interpolated into a patsy formula, which evaluates
     # Python expressions. Only plain identifiers are accepted.
     for name in [outcome, *covariates]:
@@ -36,6 +34,8 @@ def regression_adjust(
     data = frame.loc[frame[variant_col].isin([control_label, treatment_label])].copy()
     if data[variant_col].nunique() < 2:
         raise ValidationError("both control and treatment rows are required")
+    if covariates:
+        check_covariates(data, covariates, outcome=outcome, arm_col=variant_col)
     data["_treat"] = (data[variant_col] == treatment_label).astype(int)
     rhs = " + ".join(["_treat", *covariates]) if covariates else "_treat"
     model = smf.ols(f"{outcome} ~ {rhs}", data=data).fit(cov_type="HC1")

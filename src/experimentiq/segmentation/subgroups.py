@@ -12,7 +12,7 @@ from typing import Any
 import pandas as pd
 
 from experimentiq.frequentist.continuous import welch_ttest
-from experimentiq.frequentist.proportions import two_proportion_ztest
+from experimentiq.frequentist.proportions import two_proportion_test
 from experimentiq.multiple_testing.corrections import benjamini_hochberg, holm
 
 
@@ -33,7 +33,7 @@ def segment_effects(
         t = group.loc[group[variant_col] == treatment_label, metric_col].to_numpy()
         if len(c) < 2 or len(t) < 2:
             continue
-        result = two_proportion_ztest(c, t) if metric_type == "binary" else welch_ttest(c, t)
+        result = two_proportion_test(c, t) if metric_type == "binary" else welch_ttest(c, t)
         rows.append(
             {
                 "segment": str(segment),

@@ -16,11 +16,14 @@
    improvement). Optionally give monthly traffic and a value per conversion
    for business projections; without them no projection is made.
    Choose the stopping rule here too: one analysis at the planned sample size, or
-   interim looks with O'Brien-Fleming boundaries. With interim looks, upload the
-   cumulative data and run the analysis at each look.
+   interim looks with O'Brien-Fleming boundaries. With interim looks, choose how many;
+   their times are frozen with the plan. Upload the cumulative data and run the
+   analysis at each look.
 4. Pre-register. The plan is frozen and hashed; it must happen before any data
    are uploaded, and it can happen only once.
-5. Upload data, review the quality checks, then analyse (the **Run analysis**
+5. Upload data, including every assigned user (0 for those who did nothing). Leaving
+   out users without activity removes the comparison that randomization made fair.
+   Review the quality checks, then analyse (the **Run analysis**
    button on the Data Quality page). Every action is written
    to the audit log, and every report records the data's SHA-256.
 

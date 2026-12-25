@@ -33,6 +33,12 @@ export const SECTIONS: NavSection[] = [
   },
 ];
 
+/** On narrow screens the navigation bars scroll; keep the current link in view. */
+export function scrollToCurrent(bar: HTMLElement | null) {
+  const active = bar?.querySelector<HTMLElement>("[aria-current]");
+  if (bar && active) bar.scrollLeft = active.offsetLeft - bar.offsetLeft - 48;
+}
+
 export function sectionOf(pathname: string): NavSection | undefined {
   return SECTIONS.find((section) => section.pages.some((page) => page.to === pathname));
 }

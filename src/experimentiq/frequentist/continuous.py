@@ -16,14 +16,27 @@ from __future__ import annotations
 import numpy as np
 from scipy.stats import mannwhitneyu, ttest_ind
 
-from experimentiq.exceptions import InsufficientDataError
+from experimentiq.exceptions import InsufficientDataError, ValidationError
 from experimentiq.frequentist.effect_size import cohens_d, hedges_g
+from experimentiq.frequentist.skewness import (
+    MIN_TAIL,
+    critical_values,
+    is_too_skewed,
+    lower_tail_p,
+    permutation_t,
+    upper_tail_p,
+)
 from experimentiq.types import HypothesisSide, Interval, TestResult
+
+# Below this size a t-test on a skewed metric cannot support a SHIP decision.
+MIN_UNITS_PER_ARM = 30
 
 
 def _clean(values: np.ndarray) -> np.ndarray:
     arr = np.asarray(values, dtype=float)
     arr = arr[~np.isnan(arr)]
+    if np.isinf(arr).any():
+        raise ValidationError("the metric contains infinite values")
     if arr.size == 0:
         raise InsufficientDataError("empty sample")
     return arr
@@ -34,7 +47,14 @@ def welch_ttest(
     treatment: np.ndarray,
     alternative: str | HypothesisSide = HypothesisSide.TWO_SIDED,
     alpha: float = 0.05,
+    exact_if_skewed: bool = False,
 ) -> TestResult:
+    """Welch's t-test and interval for the difference in means.
+
+    With ``exact_if_skewed=True`` a studentized permutation test replaces the t
+    distribution when the arms differ in size and the metric is too skewed for it; see
+    :mod:`experimentiq.frequentist.skewness`. Otherwise only a warning is added.
+    """
     alternative = HypothesisSide(alternative)
     c, t = _clean(control), _clean(treatment)
     if c.size < 2 or t.size < 2:
@@ -57,22 +77,51 @@ def welch_ttest(
         warnings.append("Zero variance in both arms.")
         p_value = 1.0 if diff == 0 else 0.0
         stat = 0.0 if diff == 0 else float(np.sign(diff) * np.inf)
+    valid = min(c.size, t.size) >= MIN_UNITS_PER_ARM
+    if not valid:
+        warnings.append(
+            f"Fewer than {MIN_UNITS_PER_ARM} units in an arm: the t-test relies on normally "
+            "distributed outcomes, which cannot be checked at this size."
+        )
+    method, interval_method = "welch_ttest", "welch"
+    low, high = diff - t_crit * se, diff + t_crit * se
+    if se > 0 and is_too_skewed(c, t):
+        if exact_if_skewed and tail >= MIN_TAIL:
+            method = interval_method = "studentized_permutation"
+            reference = permutation_t(c, t, tail)
+            lower, upper = critical_values(reference, tail)
+            low, high = diff - upper * se, diff - lower * se
+            below, above = lower_tail_p(reference, diff / se), upper_tail_p(reference, diff / se)
+            p_value = {"two-sided": min(1.0, 2 * min(below, above)), "greater": above}.get(
+                alternative.value, below
+            )
+            warnings.append(
+                "The metric is skewed and the arms differ in size, so the t-test is not "
+                "reliable. A studentized permutation test was used instead."
+            )
+        else:
+            valid = valid and not exact_if_skewed
+            warnings.append(
+                "The metric is skewed and the arms differ in size: the t-test rejects too "
+                "often in the direction of the smaller arm."
+            )
     return TestResult(
-        method="welch_ttest",
+        method=method,
         estimand="difference_in_means",
         estimate=diff,
         statistic=float(stat),
         p_value=float(p_value),
         ci=Interval(
-            diff - t_crit * se,
-            diff + t_crit * se,
+            low,
+            high,
             1 - 2 * alpha if one_sided else 1 - alpha,
-            "welch_one_sided_bound" if one_sided else "welch",
+            f"{interval_method}_one_sided_bound" if one_sided else interval_method,
         ),
         n_control=int(c.size),
         n_treatment=int(t.size),
         alternative=alternative.value,
-        assumptions=["Independent units", "Finite variance", "Approximate normality of the mean"],
+        assumptions=["Independent units", "Finite variance"]
+        + (["Approximate normality of the mean"] if method == "welch_ttest" else []),
         warnings=warnings,
         extras={
             "mean_control": float(c.mean()),
@@ -80,6 +129,7 @@ def welch_ttest(
             "df": float(df),
             "cohens_d": cohens_d(c, t),
             "hedges_g": hedges_g(c, t),
+            "valid_approximation": valid,
         },
     )
 

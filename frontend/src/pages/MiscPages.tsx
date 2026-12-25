@@ -1,20 +1,30 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { fmtCount, fmtNum, fmtPct } from "../components/format";
 import { DataTable, Empty, Figures, Page, Section } from "../components/Page";
 import { useExperiments } from "../hooks/useExperiment";
 import { api } from "../services/api";
+import type { Settings } from "../types/api";
 
 export function HistoryPage() {
   const { items, error, loading } = useExperiments();
   return (
-    <Page title="Experiment History" error={error}>
-      {!loading && items.length === 0 && <Empty text="No experiments yet." />}
+    <Page title="Experiment History" lead="Open an analysed experiment to see its results." error={error}>
+      {!loading && !error && items.length === 0 && <Empty text="No experiments yet." />}
       {items.length > 0 && (
         <DataTable head={["ID", "Name", "Primary metric", "Status", "Planned sample"]}>
           {items.map((item) => (
             <tr key={item.id}>
               <td>{item.id}</td>
-              <td className="font-semibold">{item.name}</td>
+              <td className="font-semibold">
+                {item.latest_run_id ? (
+                  <Link className="link" to={`/decision?experiment=${item.id}`}>
+                    {item.name}
+                  </Link>
+                ) : (
+                  item.name
+                )}
+              </td>
               <td>{item.primary_metric ?? "—"}</td>
               <td>{item.status.toLowerCase()}</td>
               <td>{fmtCount(item.planned_sample_size)}</td>
@@ -166,18 +176,25 @@ export function BenchmarksPage() {
   );
 }
 
+const DATABASES: Record<string, string> = { sqlite: "SQLite", postgresql: "PostgreSQL" };
+
 export function SettingsPage() {
   const [health, setHealth] = useState<string>("checking");
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    api.settings().then(setSettings).catch((err) => setError(err.message));
     api.health().then((h) => setHealth(h.status)).catch(() => setHealth("unreachable"));
   }, []);
   return (
-    <Page title="Settings" lead="Set through environment variables; see .env.example.">
+    <Page title="Settings" lead="Set through environment variables; see .env.example." error={error}>
       <Figures
         items={[
           ["API health", health],
-          ["Default seed", "42"],
-          ["Database", "SQLite by default"],
+          ["Version", settings?.version ?? "—"],
+          ["Random seed", settings?.random_seed ?? "—"],
+          ["Database", settings ? (DATABASES[settings.database] ?? settings.database) : "—"],
+          ["Largest upload", settings ? `${settings.max_upload_mb} MB` : "—"],
         ]}
       />
     </Page>

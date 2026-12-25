@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.model_selection import KFold
 
-from experimentiq.exceptions import ValidationError
+from experimentiq.data_quality.covariates import check_covariates
 from experimentiq.frequentist.continuous import welch_ttest
 
 
@@ -31,11 +31,8 @@ def cupac_adjust(
     n_folds: int = 5,
     seed: int = 42,
 ) -> dict[str, Any]:
-    if not features:
-        raise ValidationError("CUPAC requires at least one pre-treatment feature")
-    for feature in features:
-        if feature.startswith("post_") or feature == outcome:
-            raise ValidationError("CUPAC features must be pre-treatment.")
+    arms = frame.loc[frame[variant_col].isin([control_label, treatment_label])]
+    covariates = check_covariates(arms, features, outcome=outcome, arm_col=variant_col)
     data = frame[[variant_col, outcome, *features]].dropna().copy()
     x = data[features].to_numpy(float)
     y = data[outcome].to_numpy(float)
@@ -65,5 +62,7 @@ def cupac_adjust(
         "adjusted": adj.to_dict(),
         "n": int(len(data)),
         "n_folds": n_folds,
+        "covariates": covariates,
+        "warnings": covariates["warnings"],
         "seed": seed,
     }

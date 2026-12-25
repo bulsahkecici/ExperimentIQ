@@ -33,6 +33,7 @@ OPTIONAL_COLUMNS = [
     "cluster_id",
     "ratio_numerator",
     "ratio_denominator",
+    "event_id",
 ]
 
 CANONICAL_COLUMNS = REQUIRED_COLUMNS + RECOMMENDED_COLUMNS + OPTIONAL_COLUMNS
@@ -138,6 +139,7 @@ def infer_mapping(columns: list[str]) -> dict[str, str | None]:
         "cluster_id": ["cluster_id", "cluster"],
         "ratio_numerator": ["ratio_numerator"],
         "ratio_denominator": ["ratio_denominator"],
+        "event_id": ["event_id"],
     }
     mapping: dict[str, str | None] = {}
     for canonical, names in aliases.items():

@@ -2,11 +2,12 @@
   "mode": "quick",
   "seed": 42,
   "acceptance_criteria": {
-    "aa_type_i_max": 0.08,
-    "coverage_min": 0.9,
-    "power_min_at_mde": 0.7,
-    "cuped_variance_reduction_min": 0.1,
-    "multi_arm_fwer_max": 0.08
+    "aa_type_i_max": 0.06,
+    "coverage_min": 0.94,
+    "power_tolerance": 0.02,
+    "cuped_variance_reduction_tolerance": 0.02,
+    "multi_arm_fwer_max": 0.06,
+    "mc_confidence": 0.99
   },
   "repetitions": {
     "aa": 500,
@@ -22,12 +23,39 @@
     "n_users": 800,
     "type_i_error": 0.05,
     "type_i_mc_se": 0.009746794344808964,
-    "coverage": 0.952,
-    "coverage_mc_se": 0.009559916317625384,
+    "coverage": 0.95,
+    "coverage_mc_se": 0.00974679434480897,
     "bias": 0.0006491335379161168,
     "rmse": 0.022924275191709857,
-    "accepted_type_i": true,
-    "accepted_coverage": true
+    "accepted_type_i": false,
+    "accepted_coverage": false,
+    "checks": {
+      "type_i": {
+        "count": 25,
+        "n": 500,
+        "rate": 0.05,
+        "mc_se": 0.009746794344808964,
+        "mc_low": 0.028276387329796347,
+        "mc_high": 0.08068687461752036,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "INSUFFICIENT_PRECISION"
+      },
+      "coverage": {
+        "count": 475,
+        "n": 500,
+        "rate": 0.95,
+        "mc_se": 0.00974679434480897,
+        "mc_low": 0.9193131253824797,
+        "mc_high": 0.9717236126702037,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "status": "INSUFFICIENT_PRECISION"
   },
   "power": {
     "scenario": "positive_mde",
@@ -61,7 +89,26 @@
     "analytic_power": 0.8001712648178649,
     "bias": 0.0008692300843217843,
     "rmse": 0.010006282453375022,
-    "accepted_power": true
+    "accepted_power": false,
+    "checks": {
+      "power": {
+        "count": 167,
+        "n": 200,
+        "rate": 0.835,
+        "mc_se": 0.02624642832844119,
+        "mc_low": 0.7570719164722001,
+        "mc_high": 0.896408548339987,
+        "criterion": "power",
+        "side": "both",
+        "limit": [
+          0.7801712648178649,
+          0.820171264817865
+        ],
+        "expected": 0.8001712648178649,
+        "status": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "status": "INSUFFICIENT_PRECISION"
   },
   "cuped": {
     "scenario": "cuped_aa",
@@ -73,7 +120,47 @@
     "adjusted_type_i_mc_se": 0.021794494717703367,
     "adjusted_coverage": 0.95,
     "adjusted_coverage_mc_se": 0.021794494717703377,
-    "accepted_variance_reduction": true
+    "accepted_variance_reduction": true,
+    "accepted_type_i": false,
+    "accepted_coverage": false,
+    "checks": {
+      "variance_reduction": {
+        "mean": 0.36221520117343237,
+        "mc_se": 0.0026764303515009738,
+        "criterion": "mean",
+        "limit": [
+          0.33999999999999997,
+          0.38
+        ],
+        "expected": 0.36,
+        "status": "PASS"
+      },
+      "type_i": {
+        "count": 5,
+        "n": 100,
+        "rate": 0.05,
+        "mc_se": 0.021794494717703367,
+        "mc_low": 0.010940333584790034,
+        "mc_high": 0.1351446825356235,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "INSUFFICIENT_PRECISION"
+      },
+      "coverage": {
+        "count": 95,
+        "n": 100,
+        "rate": 0.95,
+        "mc_se": 0.021794494717703377,
+        "mc_low": 0.8648553174643765,
+        "mc_high": 0.9890596664152099,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "status": "INSUFFICIENT_PRECISION"
   },
   "peeking": {
     "n_sims": 400,
@@ -87,7 +174,23 @@
     "repeated_peeking_mc_se": 0.01899835519196333,
     "obrien_fleming_type_i": 0.04,
     "obrien_fleming_mc_se": 0.009797958971132711,
-    "interpretation": "Repeatedly rejecting when a fixed-horizon p-value first drops below alpha inflates the false-positive rate. The same looks evaluated against O'Brien-Fleming boundaries keep it near alpha."
+    "interpretation": "Repeatedly rejecting when a fixed-horizon p-value first drops below alpha inflates the false-positive rate. The same looks evaluated against O'Brien-Fleming boundaries keep it near alpha.",
+    "accepted_obrien_fleming_type_i": false,
+    "checks": {
+      "obrien_fleming_type_i": {
+        "count": 16,
+        "n": 400,
+        "rate": 0.04,
+        "mc_se": 0.009797958971132711,
+        "mc_low": 0.019096255154721038,
+        "mc_high": 0.0724648497318923,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "status": "INSUFFICIENT_PRECISION"
   },
   "multi_arm": {
     "scenario": "abn_global_null",
@@ -98,10 +201,37 @@
     "fwer_holm_mc_se": 0.01115165346484547,
     "fwer_unadjusted": 0.13,
     "fwer_unadjusted_mc_se": 0.016815171720800236,
-    "joint_coverage_bonferroni": 0.945,
-    "joint_coverage_mc_se": 0.011399013115178002,
-    "accepted_fwer": true
+    "joint_coverage_bonferroni": 0.9475,
+    "joint_coverage_mc_se": 0.01115165346484547,
+    "accepted_fwer": false,
+    "accepted_joint_coverage": false,
+    "checks": {
+      "fwer": {
+        "count": 21,
+        "n": 400,
+        "rate": 0.0525,
+        "mc_se": 0.01115165346484547,
+        "mc_low": 0.027988642064690122,
+        "mc_high": 0.08818635679172504,
+        "criterion": "fwer",
+        "side": "max",
+        "limit": 0.06,
+        "status": "INSUFFICIENT_PRECISION"
+      },
+      "joint_coverage": {
+        "count": 379,
+        "n": 400,
+        "rate": 0.9475,
+        "mc_se": 0.01115165346484547,
+        "mc_low": 0.911813643208275,
+        "mc_high": 0.9720113579353099,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "status": "INSUFFICIENT_PRECISION"
   },
-  "runtime_seconds": 11.855825458012987,
-  "peak_memory_bytes": 37091647
+  "runtime_seconds": 2.625076290976722
 }

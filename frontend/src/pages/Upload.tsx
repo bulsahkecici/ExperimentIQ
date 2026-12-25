@@ -40,9 +40,21 @@ export function Upload() {
     api.experiments().then(setExperiments).catch((err) => setError(err.message));
   }, []);
 
+  // The message, the error and the mapping belong to one upload to one experiment.
+  const clear = () => {
+    setMessage(null);
+    setError(null);
+    setColumns([]);
+    setMapping({});
+  };
+
   const onUpload = async (event: FormEvent) => {
     event.preventDefault();
-    if (!experimentId || !file) return;
+    clear();
+    if (!experimentId || !file) {
+      setError(experimentId ? "Choose a CSV or Parquet file." : "Select an experiment.");
+      return;
+    }
     try {
       const result = await api.upload(Number(experimentId), file);
       setColumns(result.columns);
@@ -52,7 +64,6 @@ export function Upload() {
       });
       setMapping(next);
       setMessage(`Uploaded ${result.n_rows} rows.`);
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     }
@@ -60,10 +71,11 @@ export function Upload() {
 
   const saveMapping = async () => {
     if (!experimentId) return;
+    setMessage(null);
+    setError(null);
     try {
       await api.map(Number(experimentId), mapping);
       setMessage("Mapping saved. Run the data-quality checks next.");
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Mapping failed");
     }
@@ -78,7 +90,10 @@ export function Upload() {
       )}
       <form className="mb-10 grid max-w-2xl gap-5" onSubmit={onUpload}>
         <Field label="Experiment">
-          <select className="input" value={experimentId} onChange={(e) => setExperimentId(e.target.value ? Number(e.target.value) : "")}>
+          <select className="input" value={experimentId} onChange={(e) => {
+              setExperimentId(e.target.value ? Number(e.target.value) : "");
+              clear();
+            }}>
             <option value="">Select experiment</option>
             {experiments.map((exp) => (
               <option key={exp.id} value={exp.id}>

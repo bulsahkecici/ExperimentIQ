@@ -23,9 +23,22 @@ Measures in place:
   hypotheses cannot inject markup or scripts into a downloaded report.
 - `.env` and raw datasets are gitignored. The Compose PostgreSQL credentials are
   for local use only.
-- CI runs `pip-audit` and `npm audit` as advisory checks. As of
-  2026-12-22 npm reports no vulnerabilities and pip-audit reports one advisory
-  without a fixed release, CVE-2026-137940 in Pillow 13.0.0 (an integer
-  overflow in `ImageMath` divide/modulo on crafted TIFF input). Pillow is only a
-  transitive dependency of the PDF report writer; ExperimentIQ never opens
-  user-supplied images or calls `ImageMath`.
+- Stored datasets and pre-registrations are compared with their SHA-256 before they
+  are used.
+- The Docker image installs the exact versions and hashes of `uv.lock`.
+
+## Dependency audit
+
+CI fails on a vulnerable dependency (`scripts/audit_dependencies.py` and
+`npm audit --audit-level=high`). For the packages in the Docker image, HIGH, CRITICAL and
+unrated advisories always fail. A LOW or MODERATE one needs an entry in
+`scripts/audit_exceptions.json` with a reason and an expiry date. The entry stops working
+when a fixed release appears. Packages of the optional extras need an entry for any
+severity.
+
+Open on 2026-12-25, both without a fixed release:
+
+| Advisory | Package | Severity | Why it is accepted until 2027-02-28 |
+| --- | --- | --- | --- |
+| CVE-2026-137940 | Pillow 13.0.0 (via ReportLab) | MODERATE, 5.7 | `ImageMath` division on a crafted image can crash the process. The application opens no images and never loads `ImageMath`; a test checks this. The fix is merged for 13.1.0. |
+| CVE-2026-92786 | LightGBM 4.7.0 (via EconML) | HIGH | Needs a crafted model file. Only the optional `causal` extra installs it; the image and CI do not. |

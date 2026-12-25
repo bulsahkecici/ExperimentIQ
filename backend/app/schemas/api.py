@@ -1,8 +1,8 @@
 """Pydantic request and response models."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 MetricType = Literal["binary", "continuous", "revenue", "count", "ratio"]
 Alternative = Literal["two-sided", "greater", "less"]
@@ -24,7 +24,7 @@ class GuardrailSpec(BaseModel):
 
 
 class ExperimentCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     hypothesis: str = ""
     primary_metric: str = "converted"
     metric_type: MetricType = "binary"
@@ -33,7 +33,8 @@ class ExperimentCreate(BaseModel):
     alpha: float = Field(default=0.05, gt=0, lt=1)
     power: float = Field(default=0.8, gt=0, lt=1)
     mde: float = 0.02
-    minimum_practical_effect: float | None = None
+    # The required improvement, also for a lower-is-better metric; never negative.
+    minimum_practical_effect: float | None = Field(default=None, ge=0)
     higher_is_better: bool = True
     control_label: str = "control"
     treatment_label: str = "treatment"
@@ -149,6 +150,11 @@ class CausalRequest(BaseModel):
     treatment_col: str = "treatment"
     features: list[str] = Field(min_length=1)
     method: Literal["s_learner", "t_learner", "x_learner", "r_learner"] = "t_learner"
+    # Assignment probability of the design; estimated from the data when omitted.
+    propensity: float | None = Field(default=None, gt=0, lt=1)
+    # Measurement time column of each feature, compared with the assignment time column.
+    measured_at: dict[str, str] | None = None
+    assigned_at: str | None = None
 
 
 class DecisionPolicyModel(BaseModel):
@@ -173,6 +179,8 @@ class DecisionRequest(BaseModel):
     sequential: dict[str, Any] | None = None
     preregistered: bool = False
     higher_is_better: bool = True
+    planned_guardrails: list[GuardrailSpec] | None = None
+    bayesian_supported: bool = True
 
 
 class SimulationRequest(BaseModel):

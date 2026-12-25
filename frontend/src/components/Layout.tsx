@@ -1,10 +1,13 @@
+import { useEffect, useRef } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme";
-import { SECTIONS, sectionOf } from "./navigation";
+import { scrollToCurrent, SECTIONS, sectionOf } from "./navigation";
 
 export function Layout() {
   const { dark, toggle } = useTheme();
   const current = sectionOf(useLocation().pathname);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => scrollToCurrent(nav.current), [current]);
   return (
     <div className="min-h-screen pb-16">
       <header className="bg-band text-white">
@@ -16,7 +19,7 @@ export function Layout() {
             <button className="ml-auto py-3 text-sm hover:underline sm:order-last" onClick={toggle}>
               {dark ? "Light mode" : "Dark mode"}
             </button>
-            <nav className="-mx-3 flex w-full overflow-x-auto sm:mx-0 sm:w-auto" aria-label="Main">
+            <nav ref={nav} className="-mx-3 flex w-full overflow-x-auto sm:mx-0 sm:w-auto" aria-label="Main">
               {SECTIONS.map((section) => (
                 <Link
                   key={section.label}

@@ -27,6 +27,8 @@ export function Quality() {
       setAnalysis(null);
       setError(null);
     } catch (err) {
+      setResult(null);
+      setAnalysis(null);
       setError(err instanceof Error ? err.message : "Validation failed");
     }
   };
@@ -39,6 +41,7 @@ export function Quality() {
       setAnalysis(await api.analyze(Number(id)));
       setError(null);
     } catch (err) {
+      setAnalysis(null);
       setError(err instanceof Error ? err.message : "Analysis failed");
     } finally {
       setBusy(false);
@@ -57,6 +60,7 @@ export function Quality() {
                 setId(e.target.value ? Number(e.target.value) : "");
                 setResult(null);
                 setAnalysis(null);
+                setError(null);
               }}
             >
               <option value="">Select experiment</option>

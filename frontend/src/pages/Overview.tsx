@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { fmtCount, fmtLift, fmtLiftRange, fmtNum, fmtP, fmtPct } from "../components/format";
+import { Link, useSearchParams } from "react-router-dom";
+import { fmtCount, fmtLevel, fmtLift, fmtLiftRange, fmtNum, fmtP, fmtPct } from "../components/format";
 import { IntervalPlot } from "../components/IntervalPlot";
-import { isRateMetric, practicalThreshold } from "../components/results";
+import { isRateMetric, practicalThreshold, relativeLift } from "../components/results";
 import { Empty, Figures, Page, Section } from "../components/Page";
 import { guardrailStatus, srmStatus, toneOf } from "../components/status";
 import { StatusMark } from "../components/StatusMark";
 import { Verdict } from "../components/Verdict";
 import { useExperiments } from "../hooks/useExperiment";
-import { useLatestResults } from "../hooks/useResults";
+import { useResults } from "../hooks/useResults";
 import { api } from "../services/api";
 
 export function Overview() {
   const { items, error, reload } = useExperiments();
-  const { results, error: resultError, load } = useLatestResults();
+  const { results, error: resultError, empty, selected, load } = useResults();
+  const [, setParams] = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const freq = results?.analysis?.frequentist;
@@ -23,6 +24,8 @@ export function Overview() {
   const method = results?.analysis?.methodology;
   const metric = method?.primary_metric ?? "primary metric";
   const isRate = isRateMetric(results);
+  // In an A/B/n test the page describes one arm, the recommended or the strongest one.
+  const arm = (results?.analysis?.arms ?? []).length > 1 ? (method?.detailed_arm ?? "Treatment") : "Treatment";
   const mean = (value: unknown) => (isRate ? fmtPct(value) : fmtNum(value, 4));
   const experiment = items.find((x) => x.id === results?.experiment_id);
   const srm = srmStatus(results);
@@ -34,6 +37,7 @@ export function Overview() {
       const demo = await api.seedDemo();
       await api.analyze(demo.experiment_id);
       await reload();
+      if (selected) setParams({});
       await load(demo.experiment_id);
       setLocalError(null);
     } catch (err) {
@@ -46,7 +50,7 @@ export function Overview() {
   return (
     <Page
       title="Experiment status"
-      lead={results ? `Latest analysis: #${results.experiment_id}${experiment ? ` ${experiment.name}` : ""}` : undefined}
+      lead={results ? `${selected ? "Experiment" : "Latest analysis:"} #${results.experiment_id}${experiment ? ` ${experiment.name}` : ""}` : undefined}
       error={error || resultError || localError}
       action={
         <button className="btn-band" onClick={seed} disabled={busy}>
@@ -54,7 +58,7 @@ export function Overview() {
         </button>
       }
     >
-      {!results && <Empty text="Nothing analysed yet. Load the demo experiment, or design your own and upload its data." />}
+      {empty && <Empty text="Nothing analysed yet. Load the demo experiment, or design your own and upload its data." />}
       {decision && (
         <Verdict
           label={decision.label}
@@ -62,14 +66,14 @@ export function Overview() {
             freq
               ? {
                   value: fmtLift(freq.estimate, isRate),
-                  caption: freq.ci ? `${Math.round(freq.ci.level * 100)}% interval ${fmtLiftRange(freq.ci.low, freq.ci.high, isRate)}` : metric,
+                  caption: freq.ci ? `${fmtLevel(freq.ci.level)} interval ${fmtLiftRange(freq.ci.low, freq.ci.high, isRate)}` : metric,
                 }
               : undefined
           }
         >
           <p>{decision.explanation}</p>
           <p>
-            <Link className="font-semibold underline underline-offset-2" to="/decision">
+            <Link className="font-semibold underline underline-offset-2" to={{ pathname: "/decision", search: selected ? `?experiment=${selected}` : "" }}>
               Read the decision report
             </Link>
           </p>
@@ -84,7 +88,7 @@ export function Overview() {
         <Section title={`Effect on ${metric}`}>
           {freq.ci && (
             <IntervalPlot
-              rows={[{ label: "Treatment", estimate: freq.estimate, low: freq.ci.low, high: freq.ci.high }]}
+              rows={[{ label: arm, estimate: freq.estimate, low: freq.ci.low, high: freq.ci.high }]}
               isRate={isRate}
               threshold={practicalThreshold(results)}
             />
@@ -92,11 +96,11 @@ export function Overview() {
           <Figures
             items={[
               ["Control", mean(desc?.metric_control)],
-              ["Treatment", mean(desc?.metric_treatment)],
-              ["Relative lift", fmtPct(freq.extras?.relative_lift)],
+              [arm === "Treatment" ? arm : `Arm "${arm}"`, mean(desc?.metric_treatment)],
+              ["Relative lift", fmtPct(relativeLift(results))],
               ["P-value", fmtP(freq.p_value)],
               ["Probability treatment is better", fmtNum(bayes?.probability_of_superiority ?? bayes?.overall?.probability_of_superiority, 3)],
-              ["Users analysed", fmtCount(freq.n_control + freq.n_treatment)],
+              [arm === "Treatment" ? "Users analysed" : "Users in these two arms", fmtCount(freq.n_control + freq.n_treatment)],
               ["Sample ratio check", <StatusMark tone={toneOf(srm)}>{srm}</StatusMark>],
               ["Guardrails", <StatusMark tone={toneOf(guardrails)}>{guardrails}</StatusMark>],
             ]}

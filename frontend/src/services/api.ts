@@ -6,9 +6,16 @@ import type {
   SampleSizeResult,
   SequentialLook,
   SequentialResult,
+  Settings,
 } from "../types/api";
 
 const API = "/api/v1";
+
+/** "power: Input should be less than 1"; the location is ["body", field, ...]. */
+function validationMessage({ loc = [], msg }: { loc?: Array<string | number>; msg?: string }): string {
+  const field = loc.slice(1).join(".").replace(/_/g, " ");
+  return field ? `${field}: ${msg}` : `${msg}`;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}${path}`, init);
@@ -18,7 +25,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = JSON.parse(text);
       if (typeof body.detail === "string") detail = body.detail;
-      else if (Array.isArray(body.detail)) detail = body.detail.map((d: { msg?: string }) => d.msg).join("; ");
+      else if (Array.isArray(body.detail)) detail = body.detail.map(validationMessage).join("; ");
     } catch {
       if (text) detail = text;
     }
@@ -37,6 +44,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const api = {
   health: () => request<{ status: string }>("/health"),
+  settings: () => request<Settings>("/settings"),
   experiments: () => request<ExperimentSummary[]>("/experiments"),
   experiment: (id: number) => request<Record<string, unknown>>(`/experiments/${id}`),
   createExperiment: (payload: unknown) => request<{ id: number }>("/experiments", json(payload)),

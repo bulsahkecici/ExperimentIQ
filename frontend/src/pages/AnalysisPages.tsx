@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { fmtCount, fmtLift, fmtLiftRange, fmtMoney, fmtNum, fmtP, fmtPct } from "../components/format";
+import { fmtCount, fmtLevel, fmtLift, fmtLiftRange, fmtMoney, fmtNum, fmtP, fmtPct } from "../components/format";
 import { IntervalPlot } from "../components/IntervalPlot";
 import { DataTable, Empty, Field, Figures, Page, Section } from "../components/Page";
 import Plot from "../components/Plot";
@@ -9,14 +10,59 @@ import { toneOf } from "../components/status";
 import { StatusMark } from "../components/StatusMark";
 import { Verdict } from "../components/Verdict";
 import { useChartColors } from "../hooks/useChartColors";
-import { useLatestResults } from "../hooks/useResults";
+import { useResults } from "../hooks/useResults";
 import { api } from "../services/api";
 import type { AnalysisResult, ImpactScenario, SequentialLook, SequentialResult, TestResult } from "../types/api";
 
-const source = (results: AnalysisResult | null) => (results ? `Latest analysis: experiment #${results.experiment_id}` : undefined);
+type ResultsPageProps = {
+  title: string;
+  state: ReturnType<typeof useResults>;
+  error?: string | null;
+  action?: ReactNode;
+  children: ReactNode;
+};
+
+/** Page of one experiment's results, with the states every result page shares. */
+function ResultsPage({ title, state, error, action, children }: ResultsPageProps) {
+  const { results, selected, empty } = state;
+  return (
+    <Page
+      title={title}
+      lead={results ? `${selected ? "Experiment" : "Latest analysis: experiment"} #${results.experiment_id}` : undefined}
+      error={state.error || error}
+      action={action}
+    >
+      {empty && (
+        <Empty
+          text={
+            <>
+              Nothing analysed yet. Load the demo experiment on the <Link className="link" to="/">Overview</Link>, or{" "}
+              <Link className="link" to="/designer">design your own</Link> and upload its data.
+            </>
+          }
+        />
+      )}
+      {children}
+    </Page>
+  );
+}
+
+/** Estimates of an invalid experiment are still shown, but never without this note. */
+function InvalidNote({ results }: { results: AnalysisResult | null }) {
+  if (results?.decision.label !== "INVALID_EXPERIMENT") return null;
+  const checks = results.quality.blocking_checks?.join(", ");
+  return (
+    <p role="note" className="mb-6 rounded-[3px] border border-bad px-4 py-3 text-sm">
+      <StatusMark tone="bad">
+        {`This experiment is invalid${checks ? ` (${checks})` : ""}. The numbers below are not evidence of an effect.`}
+      </StatusMark>
+    </p>
+  );
+}
 
 export function FrequentistPage() {
-  const { results, error, load, experimentId } = useLatestResults();
+  const state = useResults();
+  const { results, load, experimentId } = state;
   const [localError, setLocalError] = useState<string | null>(null);
   const freq = results?.analysis?.frequentist;
   const isRate = isRateMetric(results);
@@ -35,12 +81,13 @@ export function FrequentistPage() {
     }
   };
   return (
-    <Page
+    <ResultsPage
       title="Frequentist Analysis"
-      lead={source(results)}
-      error={error || localError}
+      state={state}
+      error={localError}
       action={<button className="btn-band" onClick={run} disabled={!experimentId}>Re-run analysis</button>}
     >
+      <InvalidNote results={results} />
       {results && !freq && <Empty text="Inference was skipped because the data failed validity checks." />}
       {freq && (
         <>
@@ -69,7 +116,7 @@ export function FrequentistPage() {
               items={[
                 ["Treatment − control", fmtLift(freq.estimate, isRate, isRate ? 3 : 5)],
                 [
-                  freq.ci ? `${Math.round(freq.ci.level * 1000) / 10}% confidence interval` : "Confidence interval",
+                  freq.ci ? `${fmtLevel(freq.ci.level)} confidence interval` : "Confidence interval",
                   fmtLiftRange(freq.ci?.low, freq.ci?.high, isRate, isRate ? 3 : 5),
                 ],
                 ["P-value", fmtP(freq.p_value)],
@@ -89,7 +136,7 @@ export function FrequentistPage() {
           </Section>
         </>
       )}
-    </Page>
+    </ResultsPage>
   );
 }
 
@@ -107,7 +154,7 @@ function ArmsTable({ results }: { results: AnalysisResult | null }) {
   return (
     <Section title="A/B/n: every arm vs. control" note={String(results?.analysis.methodology.multiplicity ?? "")}>
       <DataTable
-        head={["Arm", "Estimate", level ? `${Math.round(level * 1000) / 10}% simultaneous CI` : "CI", "p", "Holm p", "Guardrails", "Decision"]}
+        head={["Arm", "Estimate", level ? `${fmtLevel(level)} simultaneous CI` : "CI", "p", "Holm p", "Guardrails", "Decision"]}
       >
         {arms.map((row) => (
           <tr key={row.arm}>
@@ -130,7 +177,8 @@ function ArmsTable({ results }: { results: AnalysisResult | null }) {
 }
 
 export function BayesianPage() {
-  const { results, error } = useLatestResults();
+  const state = useResults();
+  const { results } = state;
   const colors = useChartColors();
   const raw = results?.analysis?.bayesian;
   const bayes = raw?.overall ?? raw;
@@ -138,7 +186,8 @@ export function BayesianPage() {
   const isRate = isRateMetric(results);
   const lift = bayes?.credible_interval_lift;
   return (
-    <Page title="Bayesian Analysis" lead={source(results)} error={error}>
+    <ResultsPage title="Bayesian Analysis" state={state}>
+      <InvalidNote results={results} />
       {results && !bayes && <Empty text="No Bayesian summary for this analysis (invalid data, clustered, or ratio metric)." />}
       {bayes && (
         <>
@@ -191,18 +240,20 @@ export function BayesianPage() {
           </Section>
         </>
       )}
-    </Page>
+    </ResultsPage>
   );
 }
 
 export function CupedPage() {
-  const { results, error } = useLatestResults();
+  const state = useResults();
+  const { results } = state;
   const cuped = results?.analysis?.cuped;
   const isRate = isRateMetric(results);
   const row = (label: string, test: TestResult | undefined, baseline = false) =>
     test?.ci ? [{ label, estimate: test.estimate, low: test.ci.low, high: test.ci.high, baseline }] : [];
   return (
-    <Page title="Variance Reduction" lead={source(results)} error={error}>
+    <ResultsPage title="Variance Reduction" state={state}>
+      <InvalidNote results={results} />
       {results && !cuped && <Empty text="CUPED needs a pre-experiment covariate column (pre_experiment_revenue by default)." />}
       {cuped?.error && <ErrorBanner message={String(cuped.error)} />}
       {cuped && !cuped.error && (
@@ -221,7 +272,7 @@ export function CupedPage() {
           />
         </Section>
       )}
-    </Page>
+    </ResultsPage>
   );
 }
 
@@ -253,6 +304,7 @@ export function SequentialPage() {
       setResult(await api.sequential(looks, planned, higherIsBetter));
       setError(null);
     } catch (err) {
+      setResult(null);
       setError(err instanceof Error ? err.message : "Sequential analysis failed");
     }
   };
@@ -356,17 +408,21 @@ export function SequentialPage() {
 }
 
 export function SegmentsPage() {
-  const { results, error } = useLatestResults();
+  const state = useResults();
+  const { results } = state;
   const colors = useChartColors();
   const segmentGroups = Object.entries(results?.analysis?.segments ?? {});
   const causal = results?.analysis?.causal;
   const isRate = isRateMetric(results);
   return (
-    <Page title="Segment Analysis" lead={source(results)} error={error}>
-      <p className="mb-8 max-w-[75ch] text-muted">
-        All evaluated segments are shown with Holm and Benjamini-Hochberg adjustments computed by the API. Segments that
-        were not pre-registered are exploratory.
-      </p>
+    <ResultsPage title="Segment Analysis" state={state}>
+      <InvalidNote results={results} />
+      {results && (
+        <p className="mb-8 max-w-[75ch] text-muted">
+          All evaluated segments are shown, with p-values adjusted for their number (Holm and Benjamini-Hochberg).
+          Segments that were not pre-registered are exploratory.
+        </p>
+      )}
       {segmentGroups.map(([column, group]) => (
         <Section key={column} title={column}>
           <IntervalPlot
@@ -378,6 +434,17 @@ export function SegmentsPage() {
             }))}
             isRate={isRate}
           />
+          <DataTable head={["Segment", "Estimate", "p", "Holm p", "Benjamini-Hochberg p"]}>
+            {group.results.map((s) => (
+              <tr key={s.segment}>
+                <td className="font-semibold">{s.segment}</td>
+                <td>{fmtLift(s.estimate, isRate)}</td>
+                <td>{fmtP(s.p_value)}</td>
+                <td>{fmtP(s.holm?.p_adjusted)}</td>
+                <td>{fmtP(s.bh?.p_adjusted)}</td>
+              </tr>
+            ))}
+          </DataTable>
         </Section>
       ))}
       {causal?.qini_curve && (
@@ -401,13 +468,16 @@ export function SegmentsPage() {
           />
         </Section>
       )}
-    </Page>
+    </ResultsPage>
   );
 }
 
 export function ImpactPage() {
-  const { results, error } = useLatestResults();
+  const state = useResults();
+  const { results } = state;
   const impact = results?.impact;
+  // For a revenue metric the units are the money itself.
+  const isMoney = impact?.unit === "currency";
   const scenarios: Array<[string, ImpactScenario]> = impact
     ? [
         ["Worst (CI low)", impact.worst],
@@ -416,20 +486,21 @@ export function ImpactPage() {
       ]
     : [];
   return (
-    <Page title="Business Impact" lead={source(results)} error={error}>
+    <ResultsPage title="Business Impact" state={state}>
+      <InvalidNote results={results} />
       {results && !impact && (
-        <Empty text="No business projection. Set monthly_users (and a value per conversion for money) in the experiment config; nothing is assumed." />
+        <Empty text="No business projection. Enter the monthly eligible users, and the revenue per conversion for a rate, when you design the experiment; nothing is assumed." />
       )}
       {impact && (
         <Section
           title={`Projection over ${impact.horizon_months} months`}
           note={`Metric type: ${impact.metric_type}.${impact.higher_is_better === false ? " Lower is better: units are avoided, money is savings." : ""}`}
         >
-          <DataTable head={["Scenario", `Incremental ${impact.unit}`, "Incremental revenue"]}>
+          <DataTable head={["Scenario", ...(isMoney ? [] : [`Incremental ${impact.unit.replace("_", " ")}`]), "Incremental revenue"]}>
             {scenarios.map(([label, scenario]) => (
               <tr key={label} className={label === "Base" ? "text-lg font-bold" : ""}>
                 <td>{label}</td>
-                <td>{fmtMoney(scenario.incremental_units)}</td>
+                {!isMoney && <td>{fmtMoney(scenario.incremental_units)}</td>}
                 <td>{scenario.incremental_revenue === null ? "no monetary value supplied" : `$${fmtMoney(scenario.incremental_revenue)}`}</td>
               </tr>
             ))}
@@ -437,17 +508,18 @@ export function ImpactPage() {
           <p className="mt-4 max-w-[75ch] text-sm text-muted">{impact.uncertainty_note}</p>
         </Section>
       )}
-    </Page>
+    </ResultsPage>
   );
 }
 
 export function DecisionPage() {
-  const { results, error, experimentId } = useLatestResults();
+  const state = useResults();
+  const { results, experimentId } = state;
   const decision = results?.decision;
   const guardrails = results?.analysis?.guardrails ?? [];
   const sequential = results?.analysis?.sequential;
   return (
-    <Page title="Decision Report" lead={source(results)} error={error}>
+    <ResultsPage title="Decision Report" state={state}>
       {decision && (
         <>
           <Verdict label={decision.label} codes={decision.reason_codes}>
@@ -491,8 +563,14 @@ export function DecisionPage() {
                     <td>{g.margin}</td>
                     <td>{g.error ?? fmtNum(g.estimate, 4)}</td>
                     <td className="whitespace-nowrap">{g.ci ? `${fmtNum(g.ci.low, 4)} to ${fmtNum(g.ci.high, 4)}` : "—"}</td>
-                    <td><StatusMark tone={g.non_inferior ? "good" : "warn"}>{g.non_inferior ? "yes" : "no"}</StatusMark></td>
-                    <td><StatusMark tone={g.harm ? "bad" : "good"}>{g.harm ? "yes" : "no"}</StatusMark></td>
+                    {g.error ? (
+                      <td colSpan={2}><StatusMark tone="warn">not evaluated</StatusMark></td>
+                    ) : (
+                      <>
+                        <td><StatusMark tone={g.non_inferior ? "good" : "warn"}>{g.non_inferior ? "yes" : "no"}</StatusMark></td>
+                        <td><StatusMark tone={g.harm ? "bad" : "good"}>{g.harm ? "yes" : "no"}</StatusMark></td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </DataTable>
@@ -511,6 +589,6 @@ export function DecisionPage() {
           )}
         </>
       )}
-    </Page>
+    </ResultsPage>
   );
 }

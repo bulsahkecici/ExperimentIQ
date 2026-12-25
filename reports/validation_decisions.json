@@ -1,0 +1,2096 @@
+{
+  "engine_version": "0.4.0",
+  "mode": "full",
+  "seed": 42,
+  "criteria": {
+    "type_i": {
+      "side": "max",
+      "limit": 0.06
+    },
+    "fwer": {
+      "side": "max",
+      "limit": 0.06
+    },
+    "coverage": {
+      "side": "min",
+      "limit": 0.94
+    },
+    "false_ship": {
+      "side": "max",
+      "limit": 0.03
+    },
+    "false_ship_guardrail": {
+      "side": "max",
+      "limit": 0.06
+    },
+    "false_harm": {
+      "side": "max",
+      "limit": 0.06
+    },
+    "ship_without_evidence": {
+      "side": "max",
+      "limit": 0.01
+    }
+  },
+  "mc_confidence": 0.99,
+  "scenarios": {
+    "aa_binary": {
+      "description": "A/A test, 10% baseline, 1,000 users per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": -6.0199999999999986e-05,
+      "bias_mc_se": 0.00013427189017083585,
+      "rmse": 0.013426652598469955,
+      "type_i_error": {
+        "count": 488,
+        "n": 10000,
+        "rate": 0.0488,
+        "mc_se": 0.002154496692965668,
+        "mc_low": 0.04341636037709991,
+        "mc_high": 0.054618094778482236
+      },
+      "power": null,
+      "coverage": {
+        "count": 9512,
+        "n": 10000,
+        "rate": 0.9512,
+        "mc_se": 0.002154496692965667,
+        "mc_low": 0.9453819052215178,
+        "mc_high": 0.9565836396229
+      },
+      "false_ship": {
+        "count": 236,
+        "n": 10000,
+        "rate": 0.0236,
+        "mc_se": 0.0015179934123704228,
+        "mc_low": 0.01986749422163588,
+        "mc_high": 0.02779352434814856
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9512,
+        "DO_NOT_SHIP": 252,
+        "SHIP": 236
+      },
+      "checks": {
+        "type_i": {
+          "count": 488,
+          "n": 10000,
+          "rate": 0.0488,
+          "mc_se": 0.002154496692965668,
+          "mc_low": 0.04341636037709991,
+          "mc_high": 0.054618094778482236,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9512,
+          "n": 10000,
+          "rate": 0.9512,
+          "mc_se": 0.002154496692965667,
+          "mc_low": 0.9453819052215178,
+          "mc_high": 0.9565836396229,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 236,
+          "n": 10000,
+          "rate": 0.0236,
+          "mc_se": 0.0015179934123704228,
+          "mc_low": 0.01986749422163588,
+          "mc_high": 0.02779352434814856,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "practical_threshold": {
+      "description": "True effect equal to the practical threshold (2 points), 2,000 per arm",
+      "n_sims": 10000,
+      "truth": 0.02,
+      "bias": -0.00015130000000000061,
+      "bias_mc_se": 9.893725127053459e-05,
+      "rmse": 0.009894387297857306,
+      "type_i_error": null,
+      "power": {
+        "count": 5248,
+        "n": 10000,
+        "rate": 0.5248,
+        "mc_se": 0.004993845812597742,
+        "mc_low": 0.5118773238620382,
+        "mc_high": 0.5376989614143107
+      },
+      "coverage": {
+        "count": 9504,
+        "n": 10000,
+        "rate": 0.9504,
+        "mc_se": 0.0021711711125565387,
+        "mc_low": 0.9445393942897738,
+        "mc_high": 0.9558269609543157
+      },
+      "false_ship": {
+        "count": 230,
+        "n": 10000,
+        "rate": 0.023,
+        "mc_se": 0.0014990330216509574,
+        "mc_low": 0.01931660673089078,
+        "mc_high": 0.027145090269756495
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9501,
+        "DO_NOT_SHIP": 269,
+        "SHIP": 230
+      },
+      "checks": {
+        "coverage": {
+          "count": 9504,
+          "n": 10000,
+          "rate": 0.9504,
+          "mc_se": 0.0021711711125565387,
+          "mc_low": 0.9445393942897738,
+          "mc_high": 0.9558269609543157,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 230,
+          "n": 10000,
+          "rate": 0.023,
+          "mc_se": 0.0014990330216509574,
+          "mc_low": 0.01931660673089078,
+          "mc_high": 0.027145090269756495,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "positive_effect": {
+      "description": "3-point effect on a 10% baseline, 1,772 per arm (planned power 80%)",
+      "n_sims": 10000,
+      "truth": 0.03,
+      "bias": -0.0002565462753950329,
+      "bias_mc_se": 0.00010703970041491367,
+      "rmse": 0.010706508914819005,
+      "type_i_error": null,
+      "power": {
+        "count": 7932,
+        "n": 10000,
+        "rate": 0.7932,
+        "mc_se": 0.004050108146704233,
+        "mc_low": 0.7825787448123361,
+        "mc_high": 0.803540538695157
+      },
+      "coverage": {
+        "count": 9491,
+        "n": 10000,
+        "rate": 0.9491,
+        "mc_se": 0.002197935167378691,
+        "mc_low": 0.9431711663295798,
+        "mc_high": 0.954596503467055
+      },
+      "false_ship": null,
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "SHIP": 7932,
+        "INCONCLUSIVE": 2068
+      },
+      "checks": {
+        "power": {
+          "count": 7932,
+          "n": 10000,
+          "rate": 0.7932,
+          "mc_se": 0.004050108146704233,
+          "mc_low": 0.7825787448123361,
+          "mc_high": 0.803540538695157,
+          "criterion": "power",
+          "side": "both",
+          "limit": [
+            0.7801712648178649,
+            0.820171264817865
+          ],
+          "expected": 0.8001712648178649,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9491,
+          "n": 10000,
+          "rate": 0.9491,
+          "mc_se": 0.002197935167378691,
+          "mc_low": 0.9431711663295798,
+          "mc_high": 0.954596503467055,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "rare_events": {
+      "description": "A/A test, 0.2% baseline, 1,000 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": -8.500000000000005e-06,
+      "bias_mc_se": 1.9864597534899176e-05,
+      "rmse": 0.00198637861446402,
+      "type_i_error": {
+        "count": 48,
+        "n": 10000,
+        "rate": 0.0048,
+        "mc_se": 0.0006911555541265655,
+        "mc_low": 0.003205567822697948,
+        "mc_high": 0.006882953427742673
+      },
+      "power": null,
+      "coverage": {
+        "count": 9996,
+        "n": 10000,
+        "rate": 0.9996,
+        "mc_se": 0.0001999599959991888,
+        "mc_low": 0.9987411320899988,
+        "mc_high": 0.9999327715204971
+      },
+      "false_ship": {
+        "count": 2,
+        "n": 10000,
+        "rate": 0.0002,
+        "mc_se": 0.00014140721339450828,
+        "mc_low": 1.0349918626025551e-05,
+        "mc_high": 0.0009270419971966264
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9973,
+        "DO_NOT_SHIP": 25,
+        "SHIP": 2
+      },
+      "checks": {
+        "type_i": {
+          "count": 48,
+          "n": 10000,
+          "rate": 0.0048,
+          "mc_se": 0.0006911555541265655,
+          "mc_low": 0.003205567822697948,
+          "mc_high": 0.006882953427742673,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9996,
+          "n": 10000,
+          "rate": 0.9996,
+          "mc_se": 0.0001999599959991888,
+          "mc_low": 0.9987411320899988,
+          "mc_high": 0.9999327715204971,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 2,
+          "n": 10000,
+          "rate": 0.0002,
+          "mc_se": 0.00014140721339450828,
+          "mc_low": 1.0349918626025551e-05,
+          "mc_high": 0.0009270419971966264,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "small_samples": {
+      "description": "A/A test, 30% baseline, 15 users per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": 0.00037999999999999964,
+      "bias_mc_se": 0.001661978606480827,
+      "rmse": 0.16618998499040522,
+      "type_i_error": {
+        "count": 271,
+        "n": 10000,
+        "rate": 0.0271,
+        "mc_se": 0.0016237484411077967,
+        "mc_low": 0.02309348666380861,
+        "mc_high": 0.03156364466956311
+      },
+      "power": null,
+      "coverage": {
+        "count": 9835,
+        "n": 10000,
+        "rate": 0.9835,
+        "mc_se": 0.00127388186265446,
+        "mc_low": 0.9799301229033786,
+        "mc_high": 0.986600492499048
+      },
+      "false_ship": {
+        "count": 80,
+        "n": 10000,
+        "rate": 0.008,
+        "mc_se": 0.0008908422980528036,
+        "mc_low": 0.005889910380519511,
+        "mc_high": 0.010591720897306669
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9778,
+        "DO_NOT_SHIP": 142,
+        "SHIP": 80
+      },
+      "checks": {
+        "type_i": {
+          "count": 271,
+          "n": 10000,
+          "rate": 0.0271,
+          "mc_se": 0.0016237484411077967,
+          "mc_low": 0.02309348666380861,
+          "mc_high": 0.03156364466956311,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9835,
+          "n": 10000,
+          "rate": 0.9835,
+          "mc_se": 0.00127388186265446,
+          "mc_low": 0.9799301229033786,
+          "mc_high": 0.986600492499048,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 80,
+          "n": 10000,
+          "rate": 0.008,
+          "mc_se": 0.0008908422980528036,
+          "mc_low": 0.005889910380519511,
+          "mc_high": 0.010591720897306669,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "unequal_allocation": {
+      "description": "A/A test, 5% baseline, 1,800 control and 200 treatment users",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": 0.00010211111111111168,
+      "bias_mc_se": 0.00016184685333050467,
+      "rmse": 0.016184198207045607,
+      "type_i_error": {
+        "count": 391,
+        "n": 10000,
+        "rate": 0.0391,
+        "mc_se": 0.0019383289194561382,
+        "mc_low": 0.03427765966390414,
+        "mc_high": 0.044366730052759505
+      },
+      "power": null,
+      "coverage": {
+        "count": 9977,
+        "n": 10000,
+        "rate": 0.9977,
+        "mc_se": 0.00047903131421651017,
+        "mc_low": 0.9961545412506838,
+        "mc_high": 0.9987473393070474
+      },
+      "false_ship": {
+        "count": 9,
+        "n": 10000,
+        "rate": 0.0009,
+        "mc_se": 0.0002998649696113236,
+        "mc_low": 0.0003133165003163981,
+        "mc_high": 0.0019987427307344386
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9818,
+        "DO_NOT_SHIP": 173,
+        "SHIP": 9
+      },
+      "checks": {
+        "type_i": {
+          "count": 391,
+          "n": 10000,
+          "rate": 0.0391,
+          "mc_se": 0.0019383289194561382,
+          "mc_low": 0.03427765966390414,
+          "mc_high": 0.044366730052759505,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9977,
+          "n": 10000,
+          "rate": 0.9977,
+          "mc_se": 0.00047903131421651017,
+          "mc_low": 0.9961545412506838,
+          "mc_high": 0.9987473393070474,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 9,
+          "n": 10000,
+          "rate": 0.0009,
+          "mc_se": 0.0002998649696113236,
+          "mc_low": 0.0003133165003163981,
+          "mc_high": 0.0019987427307344386,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "heavy_tailed_revenue": {
+      "description": "A/A revenue, 10% buyers, log-normal orders (sigma 1.4), 1,000 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": 0.008266418728082382,
+      "bias_mc_se": 0.019743120345760774,
+      "rmse": 1.9742306229895055,
+      "type_i_error": {
+        "count": 376,
+        "n": 10000,
+        "rate": 0.0376,
+        "mc_se": 0.0019022681199031856,
+        "mc_low": 0.03287123846735116,
+        "mc_high": 0.0427747099656717
+      },
+      "power": null,
+      "coverage": {
+        "count": 9624,
+        "n": 10000,
+        "rate": 0.9624,
+        "mc_se": 0.0019022681199031845,
+        "mc_low": 0.9572252900343283,
+        "mc_high": 0.9671287615326488
+      },
+      "false_ship": {
+        "count": 184,
+        "n": 10000,
+        "rate": 0.0184,
+        "mc_se": 0.00134392856953039,
+        "mc_low": 0.015118220529069868,
+        "mc_high": 0.022148838378651375
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9624,
+        "DO_NOT_SHIP": 192,
+        "SHIP": 184
+      },
+      "checks": {
+        "type_i": {
+          "count": 376,
+          "n": 10000,
+          "rate": 0.0376,
+          "mc_se": 0.0019022681199031856,
+          "mc_low": 0.03287123846735116,
+          "mc_high": 0.0427747099656717,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9624,
+          "n": 10000,
+          "rate": 0.9624,
+          "mc_se": 0.0019022681199031845,
+          "mc_low": 0.9572252900343283,
+          "mc_high": 0.9671287615326488,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 184,
+          "n": 10000,
+          "rate": 0.0184,
+          "mc_se": 0.00134392856953039,
+          "mc_low": 0.015118220529069868,
+          "mc_high": 0.022148838378651375,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "zero_inflated_revenue": {
+      "description": "A/A revenue, 3% buyers, log-normal orders (sigma 0.8), 1,000 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": 0.0030557816191651463,
+      "bias_mc_se": 0.002944525202784996,
+      "rmse": 0.2944536538591335,
+      "type_i_error": {
+        "count": 498,
+        "n": 10000,
+        "rate": 0.0498,
+        "mc_se": 0.00217531514958178,
+        "mc_low": 0.04436227198009066,
+        "mc_high": 0.05567117035094878
+      },
+      "power": null,
+      "coverage": {
+        "count": 9502,
+        "n": 10000,
+        "rate": 0.9502,
+        "mc_se": 0.0021753151495817785,
+        "mc_low": 0.9443288296490512,
+        "mc_high": 0.9556377280199093
+      },
+      "false_ship": {
+        "count": 246,
+        "n": 10000,
+        "rate": 0.0246,
+        "mc_se": 0.0015490267912466847,
+        "mc_low": 0.02078710080732254,
+        "mc_high": 0.028872795532289705
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9502,
+        "DO_NOT_SHIP": 252,
+        "SHIP": 246
+      },
+      "checks": {
+        "type_i": {
+          "count": 498,
+          "n": 10000,
+          "rate": 0.0498,
+          "mc_se": 0.00217531514958178,
+          "mc_low": 0.04436227198009066,
+          "mc_high": 0.05567117035094878,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9502,
+          "n": 10000,
+          "rate": 0.9502,
+          "mc_se": 0.0021753151495817785,
+          "mc_low": 0.9443288296490512,
+          "mc_high": 0.9556377280199093,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 246,
+          "n": 10000,
+          "rate": 0.0246,
+          "mc_se": 0.0015490267912466847,
+          "mc_low": 0.02078710080732254,
+          "mc_high": 0.028872795532289705,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "unequal_revenue": {
+      "description": "A/A revenue, 10% buyers (sigma 1.4), 1,800 control and 200 treatment users",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": -0.0252020747515032,
+      "bias_mc_se": 0.03230941306190345,
+      "rmse": 3.2308780494544123,
+      "type_i_error": {
+        "count": 498,
+        "n": 10000,
+        "rate": 0.0498,
+        "mc_se": 0.00217531514958178,
+        "mc_low": 0.04436227198009066,
+        "mc_high": 0.05567117035094878
+      },
+      "power": null,
+      "coverage": {
+        "count": 9494,
+        "n": 10000,
+        "rate": 0.9494,
+        "mc_se": 0.0021917946984149764,
+        "mc_low": 0.9434868191692267,
+        "mc_high": 0.9548805475194995
+      },
+      "false_ship": {
+        "count": 231,
+        "n": 10000,
+        "rate": 0.0231,
+        "mc_se": 0.0015022113699476515,
+        "mc_low": 0.019408374232307686,
+        "mc_high": 0.027253209417238085
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9502,
+        "DO_NOT_SHIP": 267,
+        "SHIP": 231
+      },
+      "checks": {
+        "type_i": {
+          "count": 498,
+          "n": 10000,
+          "rate": 0.0498,
+          "mc_se": 0.00217531514958178,
+          "mc_low": 0.04436227198009066,
+          "mc_high": 0.05567117035094878,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9494,
+          "n": 10000,
+          "rate": 0.9494,
+          "mc_se": 0.0021917946984149764,
+          "mc_low": 0.9434868191692267,
+          "mc_high": 0.9548805475194995,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 231,
+          "n": 10000,
+          "rate": 0.0231,
+          "mc_se": 0.0015022113699476515,
+          "mc_low": 0.019408374232307686,
+          "mc_high": 0.027253209417238085,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "small_revenue": {
+      "description": "A/A revenue, all users buy (sigma 1.0), 40 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": -0.0783777072838381,
+      "bias_mc_se": 0.09664310591704846,
+      "rmse": 9.664145196964718,
+      "type_i_error": {
+        "count": 439,
+        "n": 10000,
+        "rate": 0.0439,
+        "mc_se": 0.002048726189611486,
+        "mc_low": 0.038791076447299844,
+        "mc_high": 0.04944836949884021
+      },
+      "power": null,
+      "coverage": {
+        "count": 9561,
+        "n": 10000,
+        "rate": 0.9561,
+        "mc_se": 0.0020487261896114874,
+        "mc_low": 0.9505516305011598,
+        "mc_high": 0.9612089235527002
+      },
+      "false_ship": {
+        "count": 213,
+        "n": 10000,
+        "rate": 0.0213,
+        "mc_se": 0.0014438251279154273,
+        "mc_low": 0.01775958739684061,
+        "mc_high": 0.02530405515705525
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9561,
+        "DO_NOT_SHIP": 226,
+        "SHIP": 213
+      },
+      "checks": {
+        "type_i": {
+          "count": 439,
+          "n": 10000,
+          "rate": 0.0439,
+          "mc_se": 0.002048726189611486,
+          "mc_low": 0.038791076447299844,
+          "mc_high": 0.04944836949884021,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9561,
+          "n": 10000,
+          "rate": 0.9561,
+          "mc_se": 0.0020487261896114874,
+          "mc_low": 0.9505516305011598,
+          "mc_high": 0.9612089235527002,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 213,
+          "n": 10000,
+          "rate": 0.0213,
+          "mc_se": 0.0014438251279154273,
+          "mc_low": 0.01775958739684061,
+          "mc_high": 0.02530405515705525,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "ratio_metric": {
+      "description": "A/A clicks per visit, 1,000 users per arm",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": 2.288922781828149e-05,
+      "bias_mc_se": 6.426440674223945e-05,
+      "rmse": 0.012852741067961177,
+      "type_i_error": {
+        "count": 1954,
+        "n": 40000,
+        "rate": 0.04885,
+        "mc_se": 0.001077771746475106,
+        "mc_low": 0.04611516627704925,
+        "mc_high": 0.05169279379680926
+      },
+      "power": null,
+      "coverage": {
+        "count": 38046,
+        "n": 40000,
+        "rate": 0.95115,
+        "mc_se": 0.0010777717464751054,
+        "mc_low": 0.9483072062031908,
+        "mc_high": 0.9538848337229507
+      },
+      "false_ship": {
+        "count": 989,
+        "n": 40000,
+        "rate": 0.024725,
+        "mc_se": 0.0007764289145665557,
+        "mc_low": 0.0227692011492663,
+        "mc_high": 0.026794802637320227
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 38046,
+        "SHIP": 989,
+        "DO_NOT_SHIP": 965
+      },
+      "checks": {
+        "type_i": {
+          "count": 1954,
+          "n": 40000,
+          "rate": 0.04885,
+          "mc_se": 0.001077771746475106,
+          "mc_low": 0.04611516627704925,
+          "mc_high": 0.05169279379680926,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 38046,
+          "n": 40000,
+          "rate": 0.95115,
+          "mc_se": 0.0010777717464751054,
+          "mc_low": 0.9483072062031908,
+          "mc_high": 0.9538848337229507,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 989,
+          "n": 40000,
+          "rate": 0.024725,
+          "mc_se": 0.0007764289145665557,
+          "mc_low": 0.0227692011492663,
+          "mc_high": 0.026794802637320227,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS",
+      "first_stage": {
+        "type_i": "PASS",
+        "coverage": "PASS",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "clustered": {
+      "description": "Null effect, 20 clusters per arm with 20 to 119 users",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": 5.211760247893724e-05,
+      "bias_mc_se": 0.00013344348716077598,
+      "rmse": 0.026688414709483025,
+      "type_i_error": {
+        "count": 2068,
+        "n": 40000,
+        "rate": 0.0517,
+        "mc_se": 0.001107103314962068,
+        "mc_low": 0.048889278329181045,
+        "mc_high": 0.05461798226004239
+      },
+      "power": null,
+      "coverage": {
+        "count": 37932,
+        "n": 40000,
+        "rate": 0.9483,
+        "mc_se": 0.0011071033149620676,
+        "mc_low": 0.9453820177399576,
+        "mc_high": 0.951110721670819
+      },
+      "false_ship": {
+        "count": 1036,
+        "n": 40000,
+        "rate": 0.0259,
+        "mc_se": 0.0007941849595654655,
+        "mc_low": 0.02389832731866324,
+        "mc_high": 0.028015373097078956
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 37932,
+        "SHIP": 1036,
+        "DO_NOT_SHIP": 1032
+      },
+      "checks": {
+        "type_i": {
+          "count": 2068,
+          "n": 40000,
+          "rate": 0.0517,
+          "mc_se": 0.001107103314962068,
+          "mc_low": 0.048889278329181045,
+          "mc_high": 0.05461798226004239,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 37932,
+          "n": 40000,
+          "rate": 0.9483,
+          "mc_se": 0.0011071033149620676,
+          "mc_low": 0.9453820177399576,
+          "mc_high": 0.951110721670819,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 1036,
+          "n": 40000,
+          "rate": 0.0259,
+          "mc_se": 0.0007941849595654655,
+          "mc_low": 0.02389832731866324,
+          "mc_high": 0.028015373097078956,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS",
+      "first_stage": {
+        "type_i": "PASS",
+        "coverage": "PASS",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "few_clusters": {
+      "description": "Null effect, 10 clusters per arm, the smallest number that can SHIP",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": -0.00016244178695875512,
+      "bias_mc_se": 0.00018996585252031265,
+      "rmse": 0.037993042853393486,
+      "type_i_error": {
+        "count": 2246,
+        "n": 40000,
+        "rate": 0.05615,
+        "mc_se": 0.0011510557925226736,
+        "mc_low": 0.05322554118098997,
+        "mc_high": 0.05918063040330277
+      },
+      "power": null,
+      "coverage": {
+        "count": 37754,
+        "n": 40000,
+        "rate": 0.94385,
+        "mc_se": 0.0011510557925226738,
+        "mc_low": 0.9408193695966972,
+        "mc_high": 0.94677445881901
+      },
+      "false_ship": {
+        "count": 1125,
+        "n": 40000,
+        "rate": 0.028125,
+        "mc_se": 0.0008266496291507062,
+        "mc_low": 0.02603944374632703,
+        "mc_high": 0.03032368624645786
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 37754,
+        "SHIP": 1125,
+        "DO_NOT_SHIP": 1121
+      },
+      "checks": {
+        "type_i": {
+          "count": 2246,
+          "n": 40000,
+          "rate": 0.05615,
+          "mc_se": 0.0011510557925226736,
+          "mc_low": 0.05322554118098997,
+          "mc_high": 0.05918063040330277,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 37754,
+          "n": 40000,
+          "rate": 0.94385,
+          "mc_se": 0.0011510557925226738,
+          "mc_low": 0.9408193695966972,
+          "mc_high": 0.94677445881901,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 1125,
+          "n": 40000,
+          "rate": 0.028125,
+          "mc_se": 0.0008266496291507062,
+          "mc_low": 0.02603944374632703,
+          "mc_high": 0.03032368624645786,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "INSUFFICIENT_PRECISION"
+        }
+      },
+      "status": "INSUFFICIENT_PRECISION",
+      "first_stage": {
+        "type_i": "INSUFFICIENT_PRECISION",
+        "coverage": "INSUFFICIENT_PRECISION",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "cluster_guardrail": {
+      "description": "Large benefit, 20 clusters per arm, guardrail exactly at its margin",
+      "n_sims": 10000,
+      "truth": 0.25,
+      "bias": 0.000322556813032017,
+      "bias_mc_se": 0.00027879445824826444,
+      "rmse": 0.02787991779125462,
+      "type_i_error": null,
+      "power": {
+        "count": 10000,
+        "n": 10000,
+        "rate": 1.0,
+        "mc_se": 0.0,
+        "mc_low": 0.9994703085993939,
+        "mc_high": 1.0
+      },
+      "coverage": {
+        "count": 9408,
+        "n": 10000,
+        "rate": 0.9408,
+        "mc_se": 0.002359986440639014,
+        "mc_low": 0.9344582297710591,
+        "mc_high": 0.9467177745202922
+      },
+      "false_ship": {
+        "count": 521,
+        "n": 10000,
+        "rate": 0.0521,
+        "mc_se": 0.0022222868851703194,
+        "mc_low": 0.04654021394274387,
+        "mc_high": 0.05809090527189798
+      },
+      "false_stop_for_harm": {
+        "count": 516,
+        "n": 10000,
+        "rate": 0.0516,
+        "mc_se": 0.002212180824435471,
+        "mc_low": 0.04606647742287614,
+        "mc_high": 0.05756514609429305
+      },
+      "decisions": {
+        "INCONCLUSIVE": 8963,
+        "SHIP": 521,
+        "STOP_FOR_HARM": 516
+      },
+      "checks": {
+        "false_ship_guardrail": {
+          "count": 521,
+          "n": 10000,
+          "rate": 0.0521,
+          "mc_se": 0.0022222868851703194,
+          "mc_low": 0.04654021394274387,
+          "mc_high": 0.05809090527189798,
+          "criterion": "false_ship_guardrail",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "false_harm": {
+          "count": 516,
+          "n": 10000,
+          "rate": 0.0516,
+          "mc_se": 0.002212180824435471,
+          "mc_low": 0.04606647742287614,
+          "mc_high": 0.05756514609429305,
+          "criterion": "false_harm",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "multiple_guardrails": {
+      "description": "Large benefit, three guardrails, one exactly at its margin",
+      "n_sims": 10000,
+      "truth": 0.12,
+      "bias": -0.00044354999999999547,
+      "bias_mc_se": 0.00011540888510347064,
+      "rmse": 0.011548832192044358,
+      "type_i_error": null,
+      "power": {
+        "count": 10000,
+        "n": 10000,
+        "rate": 1.0,
+        "mc_se": 0.0,
+        "mc_low": 0.9994703085993939,
+        "mc_high": 1.0
+      },
+      "coverage": {
+        "count": 9494,
+        "n": 10000,
+        "rate": 0.9494,
+        "mc_se": 0.0021917946984149764,
+        "mc_low": 0.9434868191692267,
+        "mc_high": 0.9548805475194995
+      },
+      "false_ship": {
+        "count": 478,
+        "n": 10000,
+        "rate": 0.0478,
+        "mc_se": 0.0021334282270561626,
+        "mc_low": 0.04247109259865039,
+        "mc_high": 0.05356437718569858
+      },
+      "false_stop_for_harm": {
+        "count": 512,
+        "n": 10000,
+        "rate": 0.0512,
+        "mc_se": 0.002204054445788488,
+        "mc_low": 0.045687595155397304,
+        "mc_high": 0.05714443208642807
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9010,
+        "STOP_FOR_HARM": 512,
+        "SHIP": 478
+      },
+      "checks": {
+        "false_ship_guardrail": {
+          "count": 478,
+          "n": 10000,
+          "rate": 0.0478,
+          "mc_se": 0.0021334282270561626,
+          "mc_low": 0.04247109259865039,
+          "mc_high": 0.05356437718569858,
+          "criterion": "false_ship_guardrail",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "false_harm": {
+          "count": 512,
+          "n": 10000,
+          "rate": 0.0512,
+          "mc_se": 0.002204054445788488,
+          "mc_low": 0.045687595155397304,
+          "mc_high": 0.05714443208642807,
+          "criterion": "false_harm",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "many_arms": {
+      "description": "Three arms without any effect, 800 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": null,
+      "bias_mc_se": null,
+      "rmse": null,
+      "type_i_error": {
+        "count": 446,
+        "n": 10000,
+        "rate": 0.0446,
+        "mc_se": 0.002064239327209905,
+        "mc_low": 0.03945079332023032,
+        "mc_high": 0.05018793654421269
+      },
+      "power": null,
+      "coverage": {
+        "count": 9554,
+        "n": 10000,
+        "rate": 0.9554,
+        "mc_se": 0.002064239327209904,
+        "mc_low": 0.9498120634557873,
+        "mc_high": 0.9605492066797697
+      },
+      "false_ship": {
+        "count": 232,
+        "n": 10000,
+        "rate": 0.0232,
+        "mc_se": 0.0015053823434596275,
+        "mc_low": 0.019500160724260307,
+        "mc_high": 0.027361309687476118
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9759,
+        "SHIP": 232,
+        "DO_NOT_SHIP": 9
+      },
+      "checks": {
+        "fwer": {
+          "count": 446,
+          "n": 10000,
+          "rate": 0.0446,
+          "mc_se": 0.002064239327209905,
+          "mc_low": 0.03945079332023032,
+          "mc_high": 0.05018793654421269,
+          "criterion": "fwer",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9554,
+          "n": 10000,
+          "rate": 0.9554,
+          "mc_se": 0.002064239327209904,
+          "mc_low": 0.9498120634557873,
+          "mc_high": 0.9605492066797697,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 232,
+          "n": 10000,
+          "rate": 0.0232,
+          "mc_se": 0.0015053823434596275,
+          "mc_low": 0.019500160724260307,
+          "mc_high": 0.027361309687476118,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "missing_ci": {
+      "description": "Strong evidence with a missing or broken interval",
+      "n_sims": 5000,
+      "truth": 0.0,
+      "bias": null,
+      "bias_mc_se": null,
+      "rmse": null,
+      "type_i_error": null,
+      "power": null,
+      "coverage": null,
+      "false_ship": {
+        "count": 0,
+        "n": 5000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0010591022282324147
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 5000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0010591022282324147
+      },
+      "decisions": {
+        "INCONCLUSIVE": 5000
+      },
+      "checks": {
+        "ship_without_evidence": {
+          "count": 0,
+          "n": 5000,
+          "rate": 0.0,
+          "mc_se": 0.0,
+          "mc_low": 0.0,
+          "mc_high": 0.0010591022282324147,
+          "criterion": "ship_without_evidence",
+          "side": "max",
+          "limit": 0.01,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "missing_bayesian": {
+      "description": "Strong evidence, expected-loss limit, missing or broken Bayesian result",
+      "n_sims": 5000,
+      "truth": 0.0,
+      "bias": null,
+      "bias_mc_se": null,
+      "rmse": null,
+      "type_i_error": null,
+      "power": null,
+      "coverage": null,
+      "false_ship": {
+        "count": 0,
+        "n": 5000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0010591022282324147
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 5000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0010591022282324147
+      },
+      "decisions": {
+        "INCONCLUSIVE": 5000
+      },
+      "checks": {
+        "ship_without_evidence": {
+          "count": 0,
+          "n": 5000,
+          "rate": 0.0,
+          "mc_se": 0.0,
+          "mc_low": 0.0,
+          "mc_high": 0.0010591022282324147,
+          "criterion": "ship_without_evidence",
+          "side": "max",
+          "limit": 0.01,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "sequential_null": {
+      "description": "Null effect, five planned looks, 2,000 per arm",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": -0.001928454166666667,
+      "bias_mc_se": 0.00011212140623839288,
+      "rmse": 0.01137622352241483,
+      "type_i_error": {
+        "count": 294,
+        "n": 10000,
+        "rate": 0.0294,
+        "mc_se": 0.001689249537516586,
+        "mc_low": 0.025223712288932908,
+        "mc_high": 0.03403091798412682
+      },
+      "power": null,
+      "coverage": {
+        "count": 9703,
+        "n": 10000,
+        "rate": 0.9703,
+        "mc_se": 0.001697583871271165,
+        "mc_low": 0.9656478001104227,
+        "mc_high": 0.9744978932518628
+      },
+      "false_ship": {
+        "count": 245,
+        "n": 10000,
+        "rate": 0.0245,
+        "mc_se": 0.0015459543977750442,
+        "mc_low": 0.02069506046437704,
+        "mc_high": 0.028764947644832537
+      },
+      "false_stop_for_harm": {
+        "count": 49,
+        "n": 10000,
+        "rate": 0.0049,
+        "mc_se": 0.0006982828939620389,
+        "mc_low": 0.0032871715827823902,
+        "mc_high": 0.00700108229326855
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9706,
+        "SHIP": 245,
+        "STOP_FOR_HARM": 49
+      },
+      "checks": {
+        "type_i": {
+          "count": 294,
+          "n": 10000,
+          "rate": 0.0294,
+          "mc_se": 0.001689249537516586,
+          "mc_low": 0.025223712288932908,
+          "mc_high": 0.03403091798412682,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 9703,
+          "n": 10000,
+          "rate": 0.9703,
+          "mc_se": 0.001697583871271165,
+          "mc_low": 0.9656478001104227,
+          "mc_high": 0.9744978932518628,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 245,
+          "n": 10000,
+          "rate": 0.0245,
+          "mc_se": 0.0015459543977750442,
+          "mc_low": 0.02069506046437704,
+          "mc_high": 0.028764947644832537,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "sequential_threshold": {
+      "description": "True effect equal to the practical threshold, five planned looks",
+      "n_sims": 10000,
+      "truth": 0.03,
+      "bias": 0.0025144583333333343,
+      "bias_mc_se": 0.0001317200396096411,
+      "rmse": 0.013409207243118023,
+      "type_i_error": null,
+      "power": {
+        "count": 8350,
+        "n": 10000,
+        "rate": 0.835,
+        "mc_se": 0.0037118054905934932,
+        "mc_low": 0.8252296602246625,
+        "mc_high": 0.8444494120780396
+      },
+      "coverage": {
+        "count": 9777,
+        "n": 10000,
+        "rate": 0.9777,
+        "mc_se": 0.0014765740753514532,
+        "mc_low": 0.9736122825570214,
+        "mc_high": 0.9813252237081957
+      },
+      "false_ship": {
+        "count": 4,
+        "n": 10000,
+        "rate": 0.0004,
+        "mc_se": 0.0001999599959991998,
+        "mc_low": 6.722847950289438e-05,
+        "mc_high": 0.0012588679100012023
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 7132,
+        "DO_NOT_SHIP": 2864,
+        "SHIP": 4
+      },
+      "checks": {
+        "coverage": {
+          "count": 9777,
+          "n": 10000,
+          "rate": 0.9777,
+          "mc_se": 0.0014765740753514532,
+          "mc_low": 0.9736122825570214,
+          "mc_high": 0.9813252237081957,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 4,
+          "n": 10000,
+          "rate": 0.0004,
+          "mc_se": 0.0001999599959991998,
+          "mc_low": 6.722847950289438e-05,
+          "mc_high": 0.0012588679100012023,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "sequential_guardrail": {
+      "description": "Large benefit, five planned looks, guardrail exactly at its margin",
+      "n_sims": 10000,
+      "truth": 0.1,
+      "bias": 0.003231999999999995,
+      "bias_mc_se": 0.0002135300477094363,
+      "rmse": 0.021595162459834994,
+      "type_i_error": null,
+      "power": {
+        "count": 10000,
+        "n": 10000,
+        "rate": 1.0,
+        "mc_se": 0.0,
+        "mc_low": 0.9994703085993939,
+        "mc_high": 1.0
+      },
+      "coverage": {
+        "count": 9978,
+        "n": 10000,
+        "rate": 0.9978,
+        "mc_se": 0.0004685253461660297,
+        "mc_low": 0.996281005272668,
+        "mc_high": 0.9988202719608231
+      },
+      "false_ship": {
+        "count": 15,
+        "n": 10000,
+        "rate": 0.0015,
+        "mc_se": 0.0003870077518603471,
+        "mc_low": 0.0006895810880334517,
+        "mc_high": 0.002814552134907732
+      },
+      "false_stop_for_harm": {
+        "count": 16,
+        "n": 10000,
+        "rate": 0.0016,
+        "mc_se": 0.0003996798718974975,
+        "mc_low": 0.0007569830175713742,
+        "mc_high": 0.0029462090573565327
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9969,
+        "STOP_FOR_HARM": 16,
+        "SHIP": 15
+      },
+      "checks": {
+        "false_ship_guardrail": {
+          "count": 15,
+          "n": 10000,
+          "rate": 0.0015,
+          "mc_se": 0.0003870077518603471,
+          "mc_low": 0.0006895810880334517,
+          "mc_high": 0.002814552134907732,
+          "criterion": "false_ship_guardrail",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "false_harm": {
+          "count": 16,
+          "n": 10000,
+          "rate": 0.0016,
+          "mc_se": 0.0003996798718974975,
+          "mc_low": 0.0007569830175713742,
+          "mc_high": 0.0029462090573565327,
+          "criterion": "false_harm",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "outcome_dependent_looks": {
+      "description": "Null effect, no schedule: the analyst looks again soon after promising results",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": -0.0017612368051058646,
+      "bias_mc_se": 5.680821532456558e-05,
+      "rmse": 0.01149720231381615,
+      "type_i_error": {
+        "count": 1209,
+        "n": 40000,
+        "rate": 0.030225,
+        "mc_se": 0.0008560293420058684,
+        "mc_low": 0.028063520944633037,
+        "mc_high": 0.03249907478614302
+      },
+      "power": null,
+      "coverage": {
+        "count": 38785,
+        "n": 40000,
+        "rate": 0.969625,
+        "mc_se": 0.0008580844855694577,
+        "mc_low": 0.9673456519882684,
+        "mc_high": 0.9717917903083937
+      },
+      "false_ship": {
+        "count": 1072,
+        "n": 40000,
+        "rate": 0.0268,
+        "mc_se": 0.0008074924148250559,
+        "mc_low": 0.024763944389263663,
+        "mc_high": 0.028949524696759214
+      },
+      "false_stop_for_harm": {
+        "count": 137,
+        "n": 40000,
+        "rate": 0.003425,
+        "mc_se": 0.00029211596049343144,
+        "mc_low": 0.0027191697472468816,
+        "mc_high": 0.0042515831143243995
+      },
+      "decisions": {
+        "INCONCLUSIVE": 38791,
+        "SHIP": 1072,
+        "STOP_FOR_HARM": 137
+      },
+      "checks": {
+        "type_i": {
+          "count": 1209,
+          "n": 40000,
+          "rate": 0.030225,
+          "mc_se": 0.0008560293420058684,
+          "mc_low": 0.028063520944633037,
+          "mc_high": 0.03249907478614302,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 38785,
+          "n": 40000,
+          "rate": 0.969625,
+          "mc_se": 0.0008580844855694577,
+          "mc_low": 0.9673456519882684,
+          "mc_high": 0.9717917903083937,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 1072,
+          "n": 40000,
+          "rate": 0.0268,
+          "mc_se": 0.0008074924148250559,
+          "mc_low": 0.024763944389263663,
+          "mc_high": 0.028949524696759214,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS",
+      "first_stage": {
+        "type_i": "PASS",
+        "coverage": "PASS",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "extension_within_tolerance": {
+      "description": "Null effect, fixed horizon extended to 110% when interim results are not significant",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": 1.1068181818181846e-05,
+      "bias_mc_se": 6.587820076962973e-05,
+      "rmse": 0.013175480106358852,
+      "type_i_error": {
+        "count": 2336,
+        "n": 40000,
+        "rate": 0.0584,
+        "mc_se": 0.001172491364573744,
+        "mc_low": 0.05542006222294903,
+        "mc_high": 0.06148556001220214
+      },
+      "power": null,
+      "coverage": {
+        "count": 37664,
+        "n": 40000,
+        "rate": 0.9416,
+        "mc_se": 0.001172491364573744,
+        "mc_low": 0.9385144399877978,
+        "mc_high": 0.944579937777051
+      },
+      "false_ship": {
+        "count": 1155,
+        "n": 40000,
+        "rate": 0.028875,
+        "mc_se": 0.0008372758561997354,
+        "mc_low": 0.02676198467524439,
+        "mc_high": 0.031100954090098214
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 37664,
+        "DO_NOT_SHIP": 1181,
+        "SHIP": 1155
+      },
+      "checks": {
+        "type_i": {
+          "count": 2336,
+          "n": 40000,
+          "rate": 0.0584,
+          "mc_se": 0.001172491364573744,
+          "mc_low": 0.05542006222294903,
+          "mc_high": 0.06148556001220214,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "INSUFFICIENT_PRECISION"
+        },
+        "coverage": {
+          "count": 37664,
+          "n": 40000,
+          "rate": 0.9416,
+          "mc_se": 0.001172491364573744,
+          "mc_low": 0.9385144399877978,
+          "mc_high": 0.944579937777051,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "INSUFFICIENT_PRECISION"
+        },
+        "false_ship": {
+          "count": 1155,
+          "n": 40000,
+          "rate": 0.028875,
+          "mc_se": 0.0008372758561997354,
+          "mc_low": 0.02676198467524439,
+          "mc_high": 0.031100954090098214,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "INSUFFICIENT_PRECISION"
+        }
+      },
+      "status": "INSUFFICIENT_PRECISION",
+      "first_stage": {
+        "type_i": "INSUFFICIENT_PRECISION",
+        "coverage": "INSUFFICIENT_PRECISION",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "extension_beyond_plan": {
+      "description": "Null effect, fixed horizon extended to 150% when interim results are not significant",
+      "n_sims": 10000,
+      "truth": 0.0,
+      "bias": 8.086666666666669e-05,
+      "bias_mc_se": 0.00012028444807464778,
+      "rmse": 0.012028115212100171,
+      "type_i_error": {
+        "count": 688,
+        "n": 10000,
+        "rate": 0.0688,
+        "mc_se": 0.002531137293787123,
+        "mc_low": 0.062436901612147364,
+        "mc_high": 0.07557755042088449
+      },
+      "power": null,
+      "coverage": {
+        "count": 9312,
+        "n": 10000,
+        "rate": 0.9312,
+        "mc_se": 0.0025311372937871224,
+        "mc_low": 0.9244224495791156,
+        "mc_high": 0.9375630983878527
+      },
+      "false_ship": {
+        "count": 201,
+        "n": 10000,
+        "rate": 0.0201,
+        "mc_se": 0.00140342402715644,
+        "mc_low": 0.016664199338474853,
+        "mc_high": 0.024000840223211483
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 10000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.0005296914006061454
+      },
+      "decisions": {
+        "INCONCLUSIVE": 9458,
+        "DO_NOT_SHIP": 341,
+        "SHIP": 201
+      },
+      "checks": {
+        "false_ship": {
+          "count": 201,
+          "n": 10000,
+          "rate": 0.0201,
+          "mc_se": 0.00140342402715644,
+          "mc_low": 0.016664199338474853,
+          "mc_high": 0.024000840223211483,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS"
+    },
+    "unequal_revenue_small_control": {
+      "description": "A/A revenue, 10% buyers (sigma 1.4), 200 control and 1,800 treatment users",
+      "n_sims": 40000,
+      "truth": 0.0,
+      "bias": 0.009351258057088495,
+      "bias_mc_se": 0.016630914191051737,
+      "rmse": 3.3261544059056343,
+      "type_i_error": {
+        "count": 1949,
+        "n": 40000,
+        "rate": 0.048725,
+        "mc_se": 0.0010764626604648207,
+        "mc_low": 0.045993552941736106,
+        "mc_high": 0.05156443785210848
+      },
+      "power": null,
+      "coverage": {
+        "count": 38005,
+        "n": 40000,
+        "rate": 0.950125,
+        "mc_se": 0.0010884333279420472,
+        "mc_low": 0.9472548751525288,
+        "mc_high": 0.9528874165441604
+      },
+      "false_ship": {
+        "count": 994,
+        "n": 40000,
+        "rate": 0.02485,
+        "mc_se": 0.0007783392175009557,
+        "mc_low": 0.02288926593249961,
+        "mc_high": 0.026924705502836495
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 38051,
+        "SHIP": 994,
+        "DO_NOT_SHIP": 955
+      },
+      "checks": {
+        "type_i": {
+          "count": 1949,
+          "n": 40000,
+          "rate": 0.048725,
+          "mc_se": 0.0010764626604648207,
+          "mc_low": 0.045993552941736106,
+          "mc_high": 0.05156443785210848,
+          "criterion": "type_i",
+          "side": "max",
+          "limit": 0.06,
+          "status": "PASS"
+        },
+        "coverage": {
+          "count": 38005,
+          "n": 40000,
+          "rate": 0.950125,
+          "mc_se": 0.0010884333279420472,
+          "mc_low": 0.9472548751525288,
+          "mc_high": 0.9528874165441604,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "PASS"
+        },
+        "false_ship": {
+          "count": 994,
+          "n": 40000,
+          "rate": 0.02485,
+          "mc_se": 0.0007783392175009557,
+          "mc_low": 0.02288926593249961,
+          "mc_high": 0.026924705502836495,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "PASS",
+      "first_stage": {
+        "type_i": "PASS",
+        "coverage": "PASS",
+        "false_ship": "INSUFFICIENT_PRECISION"
+      }
+    },
+    "unequal_revenue_threshold": {
+      "description": "True revenue lift of 20%, equal to the practical threshold, 1,800 and 200 users",
+      "n_sims": 40000,
+      "truth": 1.0703406845498233,
+      "bias": -0.0018520479574057234,
+      "bias_mc_se": 0.01962146125769306,
+      "rmse": 3.9242436346161966,
+      "type_i_error": null,
+      "power": {
+        "count": 2858,
+        "n": 40000,
+        "rate": 0.07145,
+        "mc_se": 0.0012878751637872361,
+        "mc_low": 0.06817131739471421,
+        "mc_high": 0.0748311315014803
+      },
+      "coverage": {
+        "count": 37366,
+        "n": 40000,
+        "rate": 0.93415,
+        "mc_se": 0.0012400985595911315,
+        "mc_low": 0.9308912328138939,
+        "mc_high": 0.9373049589140457
+      },
+      "false_ship": {
+        "count": 949,
+        "n": 40000,
+        "rate": 0.023725,
+        "mc_se": 0.0007609553925001123,
+        "mc_low": 0.02180917509584902,
+        "mc_high": 0.025755088217213312
+      },
+      "false_stop_for_harm": {
+        "count": 0,
+        "n": 40000,
+        "rate": 0.0,
+        "mc_se": 0.0,
+        "mc_low": 0.0,
+        "mc_high": 0.000132449161998858
+      },
+      "decisions": {
+        "INCONCLUSIVE": 38549,
+        "SHIP": 949,
+        "DO_NOT_SHIP": 502
+      },
+      "checks": {
+        "coverage": {
+          "count": 37366,
+          "n": 40000,
+          "rate": 0.93415,
+          "mc_se": 0.0012400985595911315,
+          "mc_low": 0.9308912328138939,
+          "mc_high": 0.9373049589140457,
+          "criterion": "coverage",
+          "side": "min",
+          "limit": 0.94,
+          "status": "FAIL"
+        },
+        "false_ship": {
+          "count": 949,
+          "n": 40000,
+          "rate": 0.023725,
+          "mc_se": 0.0007609553925001123,
+          "mc_low": 0.02180917509584902,
+          "mc_high": 0.025755088217213312,
+          "criterion": "false_ship",
+          "side": "max",
+          "limit": 0.03,
+          "status": "PASS"
+        }
+      },
+      "status": "FAIL",
+      "first_stage": {
+        "coverage": "INSUFFICIENT_PRECISION",
+        "false_ship": "PASS"
+      }
+    }
+  },
+  "status_counts": {
+    "PASS": 23,
+    "INSUFFICIENT_PRECISION": 2,
+    "FAIL": 1
+  },
+  "runtime_seconds": 4917.356966916996
+}

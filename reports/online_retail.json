@@ -1,0 +1,89 @@
+{
+  "seed": 42,
+  "customers": {
+    "n": 4268,
+    "purchased": 0.33059981255857546,
+    "mean_revenue": 312.31354498594186,
+    "median_revenue": 0.0,
+    "sd_revenue": 1545.1918978271983,
+    "max_revenue": 57821.02,
+    "share_of_revenue_from_top_1_percent": 0.3526149709223695,
+    "correlation_with_pre_period": 0.8525593140288056
+  },
+  "no_effect": {
+    "lift": 0.0,
+    "true_effect": 0.0,
+    "n_splits": 5000,
+    "median_variance_reduction": 0.7166984808238831,
+    "welch": {
+      "significant": {
+        "n": 5000,
+        "count": 232,
+        "share": 0.0464,
+        "standard_error": 0.0029747954551531774
+      },
+      "coverage": {
+        "n": 5000,
+        "count": 4768,
+        "share": 0.9536,
+        "standard_error": 0.0029747954551531774
+      },
+      "mean_estimate": 0.10426491846298104,
+      "median_interval_width": 185.4983540251557
+    },
+    "cuped": {
+      "significant": {
+        "n": 5000,
+        "count": 220,
+        "share": 0.044,
+        "standard_error": 0.002900482718445328
+      },
+      "coverage": {
+        "n": 5000,
+        "count": 4780,
+        "share": 0.956,
+        "standard_error": 0.002900482718445329
+      },
+      "mean_estimate": 0.27470952312788766,
+      "median_interval_width": 98.73210274942673
+    }
+  },
+  "simulated_lift": {
+    "lift": 0.2,
+    "true_effect": 62.46270899718837,
+    "n_splits": 5000,
+    "median_variance_reduction": 0.7090651283997538,
+    "welch": {
+      "significant": {
+        "n": 5000,
+        "count": 1067,
+        "share": 0.2134,
+        "standard_error": 0.005794142559516464
+      },
+      "coverage": {
+        "n": 5000,
+        "count": 4768,
+        "share": 0.9536,
+        "standard_error": 0.0029747954551531774
+      },
+      "mean_estimate": 62.577400407497635,
+      "median_interval_width": 204.56840401050516
+    },
+    "cuped": {
+      "significant": {
+        "n": 5000,
+        "count": 3077,
+        "share": 0.6154,
+        "standard_error": 0.006880157556335465
+      },
+      "coverage": {
+        "n": 5000,
+        "count": 4780,
+        "share": 0.956,
+        "standard_error": 0.002900482718445329
+      },
+      "mean_estimate": 62.747209904215914,
+      "median_interval_width": 110.09191480376384
+    }
+  }
+}

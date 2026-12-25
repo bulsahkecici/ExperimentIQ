@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install (locked)
-        run: uv sync --frozen --extra dev --extra postgres --extra bayesian
+        run: uv sync --frozen --extra dev --extra postgres --extra bayesian --extra datasets
       - name: Ruff
         run: uv run ruff check src backend tests scripts
       - name: Ruff format
@@ -22,11 +22,10 @@ jobs:
         run: uv run mypy src/experimentiq
       - name: Tests and coverage (fails under 80%)
         run: uv run pytest --cov=experimentiq --cov=app --cov-report=term-missing --cov-report=xml
-      - name: Dependency audit (advisory)
-        # Reported but not blocking: upstream advisories can appear at any time
-        # without a code change in this repository.
-        continue-on-error: true
-        run: uv run pip-audit --skip-editable
+      - name: Dependency audit
+        # Fails on HIGH, CRITICAL and unrated advisories in the shipped packages, and on
+        # any other advisory without a dated exception in scripts/audit_exceptions.json.
+        run: uv run python scripts/audit_dependencies.py
 
   frontend:
     runs-on: ubuntu-latest
@@ -44,9 +43,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Dependency audit (advisory)
-        continue-on-error: true
-        run: npm audit
+      - name: Dependency audit (fails on HIGH and CRITICAL)
+        run: npm audit --audit-level=high
 
   e2e:
     # The React dashboard driven in Chromium against the real FastAPI backend.

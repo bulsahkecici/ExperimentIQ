@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -40,10 +42,10 @@ from app.schemas.api import (
     SequentialRequest,
     SimulationRequest,
 )
+from app.services.history import analysis_role, is_concluded, load_dataset, past_analyses
 from app.services.jobs import create_job, get_job, run_job
 from experimentiq.bayesian.binary import beta_binomial_ab
 from experimentiq.causal.learners import estimate_cate
-from experimentiq.data_quality.checks import run_quality_checks
 from experimentiq.data_quality.schema import apply_mapping, infer_mapping, load_table
 from experimentiq.decision.engine import DecisionPolicy, decide
 from experimentiq.design.duration import estimate_duration
@@ -52,12 +54,12 @@ from experimentiq.design.power import (
     power_curve_binary,
     power_curve_continuous,
 )
-from experimentiq.design.preregistration import create_preregistration
+from experimentiq.design.preregistration import create_preregistration, is_intact
 from experimentiq.design.sample_size import sample_size_binary, sample_size_continuous
 from experimentiq.exceptions import ValidationError
 from experimentiq.frequentist.continuous import mann_whitney, welch_ttest
-from experimentiq.frequentist.proportions import two_proportion_ztest
-from experimentiq.pipeline import analyze_experiment, check_direction, check_stopping_rule
+from experimentiq.frequentist.proportions import two_proportion_test
+from experimentiq.pipeline import analyze_experiment, check_direction, check_plan, check_quality
 from experimentiq.reporting.export import export_report
 from experimentiq.sequential.monitor import sequential_monitor
 from experimentiq.simulation.generator import generate_experiment
@@ -73,7 +75,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # Lifecycle. Pre-registration is only possible from DRAFT, before any data
 # exist; ARCHIVED is terminal. Re-analysis of a completed experiment is allowed
-# and always uses the frozen pre-registration.
+# and always uses the frozen pre-registration; see app.services.history for the
+# data it may use.
 S = ExperimentStatus
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     S.DRAFT: {S.PREREGISTERED, S.RUNNING, S.COMPLETED, S.INVALIDATED, S.ARCHIVED},
@@ -103,10 +106,18 @@ FROZEN_KEYS = (
     "max_expected_loss",
     "planned_sample_size",
     "stopping_rule",
+    "information_fractions",
+    "observation_window_days",
     "guardrails",
     "prespecified_segments",
     "cuped_covariate",
 )
+
+
+UNFINISHED_ROLES = {
+    DecisionLabel.CONTINUE_EXPERIMENT.value: "interim",
+    DecisionLabel.INVALID_EXPERIMENT.value: "invalid",
+}
 
 
 def _transition(experiment: Experiment, new_status: ExperimentStatus) -> None:
@@ -175,6 +186,10 @@ def _analysis_config(db: Session, row: Experiment) -> dict[str, Any]:
     if prereg is None:
         config["preregistered"] = False
         return config
+    if not is_intact(prereg.payload, prereg.config_hash):
+        raise HTTPException(
+            status_code=409, detail="The stored pre-registration no longer matches its hash"
+        )
     frozen = dict(prereg.payload.get("decision_criteria", {}).get("frozen_config", {}))
     config.update(frozen)
     config["preregistered"] = True
@@ -187,16 +202,33 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "experimentiq", "version": __version__}
 
 
+@router.get("/settings")
+def public_settings() -> dict[str, Any]:
+    """Settings shown in the dashboard. The database URL may hold a password and stays here."""
+    return {
+        "version": __version__,
+        "random_seed": settings.random_seed,
+        "database": make_url(settings.database_url).get_backend_name(),
+        "max_upload_mb": settings.max_upload_mb,
+    }
+
+
 @router.post("/experiments")
 def create_experiment(payload: ExperimentCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
     arms = payload.arms()
-    check_stopping_rule(
-        payload.config.get("stopping_rule") or "fixed_horizon",
-        metric_type=payload.metric_type,
-        n_arms=len(arms),
-        unit_col=payload.randomization_unit,
-        alternative=payload.config.get("alternative") or "two-sided",
-    )
+    plan = {
+        **payload.config,
+        "metric_type": payload.metric_type,
+        "randomization_unit": payload.randomization_unit,
+    }
+    check_plan(plan, n_arms=len(arms))
+    if plan.get("max_expected_loss") is not None and (
+        payload.metric_type == "ratio" or payload.randomization_unit != "user_id"
+    ):
+        raise ValidationError(
+            "max_expected_loss is not available for ratio metrics and clusters; "
+            "with it the plan could never reach SHIP"
+        )
     labels = [payload.control_label, *arms]
     allocation = payload.expected_allocation or {label: 1 / len(labels) for label in labels}
     total = sum(allocation.values())
@@ -357,6 +389,18 @@ def archive_experiment(experiment_id: int, db: Session = Depends(get_db)) -> dic
     return {"id": row.id, "status": row.status}
 
 
+def _is_preregistered(db: Session, experiment_id: int) -> bool:
+    return _latest(db, PreRegistrationRecord, experiment_id) is not None
+
+
+def _unusable(frame: pd.DataFrame) -> str | None:
+    """Why a file that could be parsed still holds no experiment data."""
+    if len(frame.columns) == 1:
+        # Typical for a CSV with semicolons, which is read as one wide column.
+        return "has only one column; the columns of a CSV file must be separated by commas"
+    return "has no rows" if frame.empty else None
+
+
 def _store_dataset(
     db: Session, experiment: Experiment, filename: str, content: bytes
 ) -> tuple[Dataset, pd.DataFrame]:
@@ -373,8 +417,20 @@ def _store_dataset(
         frame = load_table(dest)
     except Exception as exc:  # noqa: BLE001 - any parser failure is a client error
         dest.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail=f"Could not parse {filename}: {exc}") from exc
-    mapping = infer_mapping(list(frame.columns))
+        logger.info("experiment %s: could not parse %s: %s", experiment.id, filename, exc)
+        # Parquet errors quote the path on the server; CSV errors name the bad line.
+        reason = "not a valid Parquet file" if suffix == ".parquet" else str(exc)
+        raise HTTPException(
+            status_code=400, detail=f"Could not parse {filename}: {reason}"
+        ) from exc
+    problem = _unusable(frame)
+    if problem:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"{filename} {problem}")
+    analyses = past_analyses(db, experiment.id) if _is_preregistered(db, experiment.id) else []
+    # A file that was analysed keeps its columns when it is uploaded again.
+    known = [a.mapping for a in analyses if a.valid and a.sha256 == digest and a.mapping]
+    mapping = known[-1] if known else infer_mapping(list(frame.columns))
     dataset = Dataset(
         experiment_id=experiment.id,
         filename=Path(filename).name,
@@ -384,7 +440,8 @@ def _store_dataset(
         version=digest,
     )
     db.add(dataset)
-    _transition(experiment, ExperimentStatus.RUNNING)
+    if not is_concluded(analyses):
+        _transition(experiment, ExperimentStatus.RUNNING)
     db.commit()
     db.refresh(dataset)
     return dataset, frame
@@ -426,22 +483,40 @@ def map_dataset(
     dataset = _latest(db, Dataset, experiment_id)
     if dataset is None:
         raise HTTPException(status_code=404, detail="No dataset uploaded")
-    dataset.mapping = {k: v for k, v in payload.mapping.items() if v}
+    if _is_preregistered(db, experiment_id) and any(
+        a.valid and a.sha256 == dataset.version for a in past_analyses(db, experiment_id)
+    ):
+        raise HTTPException(
+            status_code=409, detail="These data were already analysed; their columns are fixed"
+        )
+    mapping = {k: v for k, v in payload.mapping.items() if v}
+    for source, count in Counter(mapping.values()).items():
+        if count > 1:
+            targets = ", ".join(k for k, v in mapping.items() if v == source)
+            raise ValidationError(f"Column '{source}' is mapped more than once: {targets}")
+    # Raises when user_id or variant would be missing; nothing is stored then.
+    apply_mapping(load_table(_stored_path(dataset)), mapping)
+    dataset.mapping = mapping
     db.commit()
     _audit(db, experiment_id, "mapping_updated", payload.mapping)
     return {"dataset_id": dataset.id, "mapping": dataset.mapping}
+
+
+def _stored_path(dataset: Dataset) -> Path:
+    path = Path(dataset.path)
+    if not path.exists():
+        raise HTTPException(
+            status_code=410, detail="The stored dataset file is missing; upload it again"
+        )
+    return path
 
 
 def _load_mapped(db: Session, experiment_id: int) -> tuple[pd.DataFrame, Dataset]:
     dataset = _latest(db, Dataset, experiment_id)
     if dataset is None:
         raise HTTPException(status_code=400, detail="Upload a dataset first")
-    if not Path(dataset.path).exists():
-        raise HTTPException(
-            status_code=410, detail="The stored dataset file is missing; upload it again"
-        )
-    frame = load_table(dataset.path)
-    return apply_mapping(frame, dataset.mapping), dataset
+    _stored_path(dataset)
+    return load_dataset(dataset), dataset
 
 
 @router.post("/experiments/{experiment_id}/validate")
@@ -449,32 +524,14 @@ def validate_experiment(experiment_id: int, db: Session = Depends(get_db)) -> di
     experiment = _experiment_or_404(db, experiment_id)
     frame, _ = _load_mapped(db, experiment_id)
     config = _analysis_config(db, experiment)
-    metric = config["primary_metric"]
-    quality = run_quality_checks(
-        frame,
-        expected_allocation=config.get("expected_allocation"),
-        randomization_unit=config.get("randomization_unit", "user_id"),
-        primary_metric=None if config["metric_type"] == "ratio" else metric,
-        binary_metrics=(metric,) if config["metric_type"] == "binary" else (),
-    )
+    quality = check_quality(frame, config)
     db.add(QualityCheck(experiment_id=experiment_id, payload=quality))
-    if quality["blocks_decision"]:
+    concluded = config["preregistered"] and is_concluded(past_analyses(db, experiment_id))
+    if quality["blocks_decision"] and not concluded:
         _transition(experiment, ExperimentStatus.INVALIDATED)
     db.commit()
     _audit(db, experiment_id, "validated", {"passed": quality["passed"]})
     return quality
-
-
-def _prior_looks(db: Session, experiment_id: int) -> list[dict[str, int]]:
-    """Cumulative counts of the looks already taken in a group-sequential design."""
-    rows = (
-        db.query(AnalysisResult)
-        .join(AnalysisRun, AnalysisResult.run_id == AnalysisRun.id)
-        .filter(AnalysisRun.experiment_id == experiment_id, AnalysisRun.status == "completed")
-        .order_by(AnalysisRun.id)
-    )
-    looks = [(row.payload["analysis"].get("sequential") or {}).get("current_look") for row in rows]
-    return [look for look in looks if look]
 
 
 @router.post("/experiments/{experiment_id}/analyze")
@@ -485,6 +542,8 @@ def analyze(experiment_id: int, db: Session = Depends(get_db)) -> dict[str, Any]
     frame, dataset = _load_mapped(db, experiment_id)
     config = _analysis_config(db, experiment)
     config["data_version"] = dataset.version or "unknown"
+    role = analysis_role(db, experiment_id, dataset, frame, config)
+    earlier = [a for a in past_analyses(db, experiment_id) if a.valid]
     run = AnalysisRun(
         experiment_id=experiment_id, status="running", progress=0.0, seed=settings.random_seed
     )
@@ -496,13 +555,25 @@ def analyze(experiment_id: int, db: Session = Depends(get_db)) -> dict[str, Any]
             frame,
             experiment=config,
             seed=settings.random_seed,
-            prior_looks=_prior_looks(db, experiment_id),
+            prior_looks=[a.look for a in earlier if a.look],
+            results_seen=any(not a.used(dataset) for a in earlier),
         )
     except Exception as exc:
         run.status = "failed"
         db.commit()
         logger.warning("experiment %s: run %s failed: %s", experiment_id, run.id, exc)
         raise
+    if role == "confirmatory":
+        role = UNFINISHED_ROLES.get(result["decision"]["label"], role)
+    result = {
+        **result,
+        "analysis_role": role,
+        "data": {
+            "dataset_id": dataset.id,
+            "sha256": dataset.version,
+            "mapping": dataset.mapping,
+        },
+    }
     db.add(AnalysisResult(run_id=run.id, payload=result))
     db.add(
         DecisionRecord(
@@ -525,7 +596,10 @@ def analyze(experiment_id: int, db: Session = Depends(get_db)) -> dict[str, Any]
     _transition(experiment, status)
     db.commit()
     _audit(
-        db, experiment_id, "analyzed", {"run_id": run.id, "decision": result["decision"]["label"]}
+        db,
+        experiment_id,
+        "analyzed",
+        {"run_id": run.id, "decision": result["decision"]["label"], "role": role},
     )
     logger.info(
         "experiment %s: run %s completed, decision %s",
@@ -653,13 +727,18 @@ def design_power(payload: PowerRequest) -> dict[str, Any]:
 @router.post("/analysis/frequentist")
 def analysis_frequentist(payload: FrequentistRequest) -> dict[str, Any]:
     if payload.metric_type == "binary":
-        result = two_proportion_ztest(
+        result = two_proportion_test(
             payload.control, payload.treatment, alternative=payload.alternative
         )
     elif payload.method == "mann_whitney":
         result = mann_whitney(payload.control, payload.treatment, alternative=payload.alternative)
     else:
-        result = welch_ttest(payload.control, payload.treatment, alternative=payload.alternative)
+        result = welch_ttest(
+            payload.control,
+            payload.treatment,
+            alternative=payload.alternative,
+            exact_if_skewed=True,
+        )
     return result.to_dict()
 
 
@@ -698,7 +777,14 @@ def analysis_causal(payload: CausalRequest) -> dict[str, Any]:
     frame = pd.DataFrame(payload.records)
     _require_columns(frame, [payload.outcome, payload.treatment_col, *payload.features])
     return estimate_cate(
-        frame, payload.outcome, payload.treatment_col, payload.features, method=payload.method
+        frame,
+        payload.outcome,
+        payload.treatment_col,
+        payload.features,
+        method=payload.method,
+        propensity=payload.propensity,
+        measured_at=payload.measured_at,
+        assigned_at=payload.assigned_at,
     )
 
 
@@ -715,6 +801,10 @@ def analysis_decision(payload: DecisionRequest) -> dict[str, Any]:
         sequential=payload.sequential,
         preregistered=payload.preregistered,
         higher_is_better=payload.higher_is_better,
+        planned_guardrails=None
+        if payload.planned_guardrails is None
+        else [g.model_dump() for g in payload.planned_guardrails],
+        bayesian_supported=payload.bayesian_supported,
     )
     return decision.to_dict()
 

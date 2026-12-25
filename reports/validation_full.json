@@ -2,36 +2,64 @@
   "mode": "full",
   "seed": 42,
   "acceptance_criteria": {
-    "aa_type_i_max": 0.08,
-    "coverage_min": 0.9,
-    "power_min_at_mde": 0.7,
-    "cuped_variance_reduction_min": 0.1,
-    "multi_arm_fwer_max": 0.08
+    "aa_type_i_max": 0.06,
+    "coverage_min": 0.94,
+    "power_tolerance": 0.02,
+    "cuped_variance_reduction_tolerance": 0.02,
+    "multi_arm_fwer_max": 0.06,
+    "mc_confidence": 0.99
   },
   "repetitions": {
-    "aa": 2000,
+    "aa": 10000,
     "aa_users": 1500,
-    "power": 1000,
-    "cuped": 500,
-    "peeking": 2000,
-    "multi_arm": 2000
+    "power": 10000,
+    "cuped": 10000,
+    "peeking": 10000,
+    "multi_arm": 10000
   },
   "aa": {
     "scenario": "aa",
-    "n_sims": 2000,
+    "n_sims": 10000,
     "n_users": 1500,
-    "type_i_error": 0.0485,
-    "type_i_mc_se": 0.004803527349771208,
-    "coverage": 0.951,
-    "coverage_mc_se": 0.004826955562256609,
-    "bias": -0.0001817104862926884,
-    "rmse": 0.016669169426145186,
+    "type_i_error": 0.0526,
+    "type_i_mc_se": 0.0022323359962156237,
+    "coverage": 0.9474,
+    "coverage_mc_se": 0.0022323359962156232,
+    "bias": -4.630159229062679e-05,
+    "rmse": 0.016869066620650484,
     "accepted_type_i": true,
-    "accepted_coverage": true
+    "accepted_coverage": true,
+    "checks": {
+      "type_i": {
+        "count": 526,
+        "n": 10000,
+        "rate": 0.0526,
+        "mc_se": 0.0022323359962156237,
+        "mc_low": 0.0470140971197558,
+        "mc_high": 0.058616518176326626,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "PASS"
+      },
+      "coverage": {
+        "count": 9474,
+        "n": 10000,
+        "rate": 0.9474,
+        "mc_se": 0.0022323359962156232,
+        "mc_low": 0.9413834818236734,
+        "mc_high": 0.9529859028802442,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "PASS"
+      }
+    },
+    "status": "PASS"
   },
   "power": {
     "scenario": "positive_mde",
-    "n_sims": 1000,
+    "n_sims": 10000,
     "planned": {
       "metric_type": "binary",
       "baseline_rate": 0.1,
@@ -56,52 +84,154 @@
         "MDE is the smallest effect worth detecting"
       ]
     },
-    "empirical_power": 0.794,
-    "empirical_power_mc_se": 0.0127892142057282,
+    "empirical_power": 0.8026,
+    "empirical_power_mc_se": 0.0039803673197331925,
     "analytic_power": 0.8001712648178649,
-    "bias": -0.00032243853827323976,
-    "rmse": 0.010340170575412429,
-    "accepted_power": true
+    "bias": 8.63844331061743e-05,
+    "rmse": 0.01075855217164648,
+    "accepted_power": true,
+    "checks": {
+      "power": {
+        "count": 8026,
+        "n": 10000,
+        "rate": 0.8026,
+        "mc_se": 0.0039803673197331925,
+        "mc_low": 0.7921537905686149,
+        "mc_high": 0.8127564599886502,
+        "criterion": "power",
+        "side": "both",
+        "limit": [
+          0.7801712648178649,
+          0.820171264817865
+        ],
+        "expected": 0.8001712648178649,
+        "status": "PASS"
+      }
+    },
+    "status": "PASS"
   },
   "cuped": {
     "scenario": "cuped_aa",
-    "n_sims": 500,
-    "mean_variance_reduction": 0.3581554490267582,
-    "raw_bias": -0.004742971933195102,
-    "adjusted_bias": -0.0010889625356557632,
-    "adjusted_type_i": 0.048,
-    "adjusted_type_i_mc_se": 0.009559916317625379,
-    "adjusted_coverage": 0.952,
-    "adjusted_coverage_mc_se": 0.009559916317625384,
-    "accepted_variance_reduction": true
+    "n_sims": 10000,
+    "mean_variance_reduction": 0.35765881735763155,
+    "raw_bias": -0.001622238672614695,
+    "adjusted_bias": -0.0006610830827463927,
+    "adjusted_type_i": 0.0509,
+    "adjusted_type_i_mc_se": 0.0021979351673786923,
+    "adjusted_coverage": 0.9491,
+    "adjusted_coverage_mc_se": 0.002197935167378691,
+    "accepted_variance_reduction": true,
+    "accepted_type_i": true,
+    "accepted_coverage": true,
+    "checks": {
+      "variance_reduction": {
+        "mean": 0.35765881735763155,
+        "mc_se": 0.0002733828094037254,
+        "criterion": "mean",
+        "limit": [
+          0.33999999999999997,
+          0.38
+        ],
+        "expected": 0.36,
+        "status": "PASS"
+      },
+      "type_i": {
+        "count": 509,
+        "n": 10000,
+        "rate": 0.0509,
+        "mc_se": 0.0021979351673786923,
+        "mc_low": 0.04540349653294497,
+        "mc_high": 0.05682883367042027,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "PASS"
+      },
+      "coverage": {
+        "count": 9491,
+        "n": 10000,
+        "rate": 0.9491,
+        "mc_se": 0.002197935167378691,
+        "mc_low": 0.9431711663295798,
+        "mc_high": 0.954596503467055,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "PASS"
+      }
+    },
+    "status": "PASS"
   },
   "peeking": {
-    "n_sims": 2000,
+    "n_sims": 10000,
     "n_max_per_arm": 400,
     "n_looks": 10,
     "alpha": 0.05,
     "seed": 42,
-    "fixed_horizon_type_i": 0.045,
-    "fixed_horizon_mc_se": 0.004635461142108733,
-    "repeated_peeking_type_i": 0.1925,
-    "repeated_peeking_mc_se": 0.008816001077586141,
-    "obrien_fleming_type_i": 0.048,
-    "obrien_fleming_mc_se": 0.0047799581588126895,
-    "interpretation": "Repeatedly rejecting when a fixed-horizon p-value first drops below alpha inflates the false-positive rate. The same looks evaluated against O'Brien-Fleming boundaries keep it near alpha."
+    "fixed_horizon_type_i": 0.0485,
+    "fixed_horizon_mc_se": 0.0021482027371735658,
+    "repeated_peeking_type_i": 0.1976,
+    "repeated_peeking_mc_se": 0.0039818869898579495,
+    "obrien_fleming_type_i": 0.0493,
+    "obrien_fleming_mc_se": 0.0021649367196294677,
+    "interpretation": "Repeatedly rejecting when a fixed-horizon p-value first drops below alpha inflates the false-positive rate. The same looks evaluated against O'Brien-Fleming boundaries keep it near alpha.",
+    "accepted_obrien_fleming_type_i": true,
+    "checks": {
+      "obrien_fleming_type_i": {
+        "count": 493,
+        "n": 10000,
+        "rate": 0.0493,
+        "mc_se": 0.0021649367196294677,
+        "mc_low": 0.04388923686657855,
+        "mc_high": 0.05514471165683326,
+        "criterion": "type_i",
+        "side": "max",
+        "limit": 0.06,
+        "status": "PASS"
+      }
+    },
+    "status": "PASS"
   },
   "multi_arm": {
     "scenario": "abn_global_null",
-    "n_sims": 2000,
+    "n_sims": 10000,
     "n_treatment_arms": 3,
     "n_per_arm": 500,
-    "fwer_holm": 0.0445,
-    "fwer_holm_mc_se": 0.004610843198374892,
-    "fwer_unadjusted": 0.122,
-    "fwer_unadjusted_mc_se": 0.007318333143551201,
-    "joint_coverage_bonferroni": 0.953,
-    "joint_coverage_mc_se": 0.004732388403332932,
-    "accepted_fwer": true
+    "fwer_holm": 0.0434,
+    "fwer_holm_mc_se": 0.002037558342722976,
+    "fwer_unadjusted": 0.1228,
+    "fwer_unadjusted_mc_se": 0.003282074953440278,
+    "joint_coverage_bonferroni": 0.9566,
+    "joint_coverage_mc_se": 0.002037558342722976,
+    "accepted_fwer": true,
+    "accepted_joint_coverage": true,
+    "checks": {
+      "fwer": {
+        "count": 434,
+        "n": 10000,
+        "rate": 0.0434,
+        "mc_se": 0.002037558342722976,
+        "mc_low": 0.03832007423990469,
+        "mc_high": 0.048919883892456335,
+        "criterion": "fwer",
+        "side": "max",
+        "limit": 0.06,
+        "status": "PASS"
+      },
+      "joint_coverage": {
+        "count": 9566,
+        "n": 10000,
+        "rate": 0.9566,
+        "mc_se": 0.002037558342722976,
+        "mc_low": 0.9510801161075436,
+        "mc_high": 0.9616799257600953,
+        "criterion": "coverage",
+        "side": "min",
+        "limit": 0.94,
+        "status": "PASS"
+      }
+    },
+    "status": "PASS"
   },
-  "runtime_seconds": 64.54494795802748,
-  "peak_memory_bytes": 37262947
+  "runtime_seconds": 52.40004083298845
 }

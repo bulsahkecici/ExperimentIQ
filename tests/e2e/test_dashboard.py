@@ -333,3 +333,76 @@ def test_lower_is_better_abn_flow_recommends_the_winning_arm(
     page.goto(app_url + "/decision")  # type: ignore[attr-defined]
     sync_api.expect(page.locator("body")).to_contain_text("Recommended arm: b", timeout=15000)  # type: ignore[attr-defined]
     assert page.errors == []  # type: ignore[attr-defined]
+
+
+def test_earlier_results_open_from_the_history(app_url: str, page: object) -> None:
+    """The demo is no longer the latest analysis here; its results must stay reachable."""
+    page.goto(app_url + "/history")  # type: ignore[attr-defined]
+    page.get_by_role("link", name="Demo checkout conversion").last.click()  # type: ignore[attr-defined]
+    body = page.locator("body")  # type: ignore[attr-defined]
+    sync_api.expect(body).to_contain_text("Experiment #1", timeout=15000)
+    sync_api.expect(body).not_to_contain_text("Latest analysis")
+    page.get_by_role("link", name="Segments").click()  # type: ignore[attr-defined]
+    sync_api.expect(body).to_contain_text("Experiment #1", timeout=15000)
+    sync_api.expect(page.locator("table").first).to_contain_text("Holm p")  # type: ignore[attr-defined]
+    assert page.errors == []  # type: ignore[attr-defined]
+
+
+def test_double_click_registers_one_experiment_with_free_numbers(
+    app_url: str, page: object
+) -> None:
+    page.goto(app_url + "/designer")  # type: ignore[attr-defined]
+    name = f"E2E double {int(time.time())}"
+    page.get_by_label("Name").fill(name)  # type: ignore[attr-defined]
+    page.get_by_label("Significance level (alpha)").fill("0.001")  # type: ignore[attr-defined]
+    page.get_by_label("Daily eligible users").fill("1234")  # type: ignore[attr-defined]
+    page.get_by_role("button", name=re.compile("pre-register")).dblclick()  # type: ignore[attr-defined]
+    sync_api.expect(page.locator("body")).to_contain_text("Total sample size", timeout=15000)  # type: ignore[attr-defined]
+    page.wait_for_load_state("networkidle")  # type: ignore[attr-defined]
+    experiments = page.request.get(app_url + "/api/v1/experiments").json()  # type: ignore[attr-defined]
+    assert [e["name"] for e in experiments].count(name) == 1
+    assert page.errors == []  # type: ignore[attr-defined]
+
+
+def test_invalid_experiment_is_marked_and_its_label_wraps_between_words(
+    app_url: str, page: object, tmp_path: Path
+) -> None:
+    from experimentiq.simulation.generator import generate_experiment
+
+    api = app_url + "/api/v1/experiments"
+    plan = {"name": "E2E srm", "planned_sample_size": 3000, "minimum_practical_effect": 0.005}
+    base = f"{api}/{page.request.post(api, data=plan).json()['id']}"  # type: ignore[attr-defined]
+    data = tmp_path / "srm.csv"
+    generate_experiment(n_users=3000, seed=3, scenario="srm").to_csv(data, index=False)
+    upload = {"file": {"name": "srm.csv", "mimeType": "text/csv", "buffer": data.read_bytes()}}
+    assert page.request.post(f"{base}/upload", multipart=upload).ok  # type: ignore[attr-defined]
+    assert page.request.post(f"{base}/analyze").ok  # type: ignore[attr-defined]
+
+    page.goto(app_url + "/frequentist")  # type: ignore[attr-defined]
+    sync_api.expect(page.get_by_role("note")).to_contain_text("sample_ratio_mismatch")  # type: ignore[attr-defined]
+    for width in (1440, 1000, 375):
+        page.set_viewport_size({"width": width, "height": 900})  # type: ignore[attr-defined]
+        page.goto(app_url + "/")  # type: ignore[attr-defined]
+        label = page.get_by_text("INVALID_EXPERIMENT", exact=True)  # type: ignore[attr-defined]
+        sync_api.expect(label).to_be_visible(timeout=15000)
+        # One box per line: more than one means that a word was broken.
+        lines = label.evaluate(
+            """(element) => {
+                const words = [...element.childNodes].filter((node) => node.data);
+                return words.map((node) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    return range.getClientRects().length;
+                });
+            }"""
+        )
+        assert lines == [1, 1], (width, lines)
+    assert page.errors == []  # type: ignore[attr-defined]
+
+
+def test_current_section_stays_visible_on_a_phone(app_url: str, page: object) -> None:
+    page.set_viewport_size({"width": 375, "height": 800})  # type: ignore[attr-defined]
+    for path in ("/history", "/settings"):
+        page.goto(app_url + path)  # type: ignore[attr-defined]
+        link = page.get_by_label("Main").locator("[aria-current]")  # type: ignore[attr-defined]
+        sync_api.expect(link).to_be_in_viewport(ratio=0.99)

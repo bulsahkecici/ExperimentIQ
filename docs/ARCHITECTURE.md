@@ -34,8 +34,11 @@ DRAFT ──preregister──► PREREGISTERED ──upload──► RUNNING ─
   size, stopping rule, guardrails. Every analysis uses the frozen copy.
 - Experiments analysed without a pre-registration are labelled exploratory and
   can never receive a `SHIP` decision.
+- A pre-registered experiment is concluded by its first valid decision other than
+  `CONTINUE_EXPERIMENT`. Later uploads are stored, but only the same data can be
+  analysed again (`backend/app/services/history.py`).
 - Uploads are stored under a SHA-256 content hash; the hash is the data version
-  recorded in every report.
+  recorded in every report. The hash is checked whenever a file is read.
 
 ## Design decisions
 

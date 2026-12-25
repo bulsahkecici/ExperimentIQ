@@ -7,6 +7,15 @@ from enum import Enum
 from typing import Any
 
 
+def as_bool(value: Any, default: bool = True) -> bool:
+    """Read a flag that may arrive as text; ``"false"`` is not true."""
+    if value is None or value == "":
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() not in {"false", "0", "no"}
+    return bool(value)
+
+
 class MetricType(str, Enum):
     BINARY = "binary"
     CONTINUOUS = "continuous"

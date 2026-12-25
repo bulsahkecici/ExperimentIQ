@@ -41,6 +41,17 @@ def _hash_payload(payload: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _content_hash(record: dict[str, Any]) -> str:
+    return _hash_payload(
+        {k: v for k, v in record.items() if k not in {"config_hash", "created_at"}}
+    )
+
+
+def is_intact(record: dict[str, Any], config_hash: str) -> bool:
+    """Whether a stored record still has the content that was hashed at registration."""
+    return _content_hash(record) == config_hash == record.get("config_hash")
+
+
 def create_preregistration(**kwargs: Any) -> PreRegistration:
     required = [
         "hypothesis",
@@ -61,8 +72,5 @@ def create_preregistration(**kwargs: Any) -> PreRegistration:
     if missing:
         raise ValidationError(f"Missing pre-registration fields: {missing}")
     record = PreRegistration(**kwargs)
-    payload = record.to_dict()
-    payload.pop("config_hash", None)
-    payload.pop("created_at", None)
-    record.config_hash = _hash_payload(payload)
+    record.config_hash = _content_hash(record.to_dict())
     return record

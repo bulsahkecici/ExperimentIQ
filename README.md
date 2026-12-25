@@ -35,25 +35,35 @@ is then frozen and hashed, which has to happen before any data is uploaded.
 
 Upload a CSV or Parquet file and map its columns. Before any effect is estimated, the
 engine looks for sample ratio mismatch, users in more than one arm, unexpected arms,
-events before assignment, missing outcomes, and unbalanced covariates. A serious
-problem blocks the decision.
+events before assignment, missing or infinite outcomes, repeated events, and unbalanced
+covariates. A serious problem blocks the decision, and every result page then says that its
+numbers are not evidence of an effect.
+
+A file without rows, with a single column (often a CSV with semicolons), or without a user ID and
+a variant is refused before it gets that far.
 
 ### 3. Decide
 
 `SHIP` needs all of these:
 
 - the plan was registered before the upload, and the planned sample was reached
-  (or an interim boundary was crossed, if the plan allows interim looks);
+  (or a boundary was crossed at one of the interim looks in the plan);
 - no blocking data problem;
 - a significant primary metric, after the Holm correction if there are several arms;
 - a confidence interval that lies entirely above the minimum practical effect;
 - every guardrail metric passes a non-inferiority test.
 
+If any of this evidence is missing, the answer is not `SHIP`. The first valid decision
+closes the experiment; adding users afterwards cannot change it.
+
 ![Decision report with guardrails and report downloads](screenshots/decision.png)
 
 The other possible answers are `DO_NOT_SHIP`, `STOP_FOR_HARM`, `CONTINUE_EXPERIMENT`,
-`INCONCLUSIVE`, and `INVALID_EXPERIMENT`. Each comes with reason codes, and the report
-can be downloaded as PDF, HTML, Markdown, CSV, or JSON.
+`INCONCLUSIVE`, and `INVALID_EXPERIMENT`. Each comes with reason codes.
+
+The report can be downloaded as PDF, HTML, or Markdown, with the effect, guardrails, data checks,
+and projection in tables, or as CSV and JSON for other programs. The History page opens the
+results of every earlier experiment.
 
 ## Quick start
 
@@ -76,7 +86,7 @@ For your own data you need one row per user or per event, with a user ID, a vari
 column, and a numeric outcome (0/1 for a rate). The arm labels in the plan must match
 the file, and users must have been assigned to the arms at random.
 
-## Two real experiments
+## Real experiments
 
 ### Cookie Cats: a change that should not ship
 
@@ -124,34 +134,69 @@ site visits, and the men's e-mail does more.
 The engine still answers `INCONCLUSIVE`. Nobody registered a plan in ExperimentIQ
 before this data existed, so a positive result only counts as exploratory.
 
-Sources, licenses, and the steps to reproduce both are in
+### Upworthy: 4,873 headline tests
+
+The news site Upworthy tested headlines on its readers and later released the results
+through Cornell University. In 2024 the archive's maintainers reported that randomization had been faulty for about half a year.
+The split check in this engine finds that period from the viewer counts alone:
+
+| Tests created | Tests | Split check failed |
+| --- | --- | --- |
+| Before 25 June 2013 | 343 | 2.9% |
+| 25 June 2013 to 10 January 2014 | 1,050 | **70.0%** |
+| After 10 January 2014 | 3,480 | 0.2% |
+
+One of the faulty tests has a headline package with twice the click rate of the original.
+The engine answers `INVALID_EXPERIMENT`. The
+[full report](reports/UPWORTHY_REPORT.md) also covers how often a headline made a
+difference, and one result I could not explain.
+
+Sources, licenses, and the steps to reproduce all three are in
 [docs/DATASETS.md](docs/DATASETS.md).
 
 ## Can the numbers be trusted?
 
-The engine is run on thousands of simulated experiments where the true effect is
-known. `make benchmark-full` reproduces this table:
+The engine is run on simulated experiments where the true effect is known, 10,000 for each
+row. `make benchmark-full` and `make validate-decisions` reproduce this table:
 
 | Check | Observed | Expected |
 | --- | --- | --- |
-| False positives when nothing changed | 4.9% | 5% |
-| 95% intervals that contain the true effect | 95.1% | 95% |
-| Power at the planned effect | 79.4% | 80% |
-| False positives, 10 looks at a plain p-value | 19.3% | 5% |
-| False positives, 10 looks with O'Brien-Fleming boundaries | 4.8% | 5% |
-| False winner among 3 arms, no correction | 12.2% | 5% |
-| False winner among 3 arms, Holm correction | 4.5% | 5% or less |
+| False positives when nothing changed | 5.3% | 5% |
+| 95% intervals that contain the true effect | 94.7% | 95% |
+| Power at the planned effect | 80.3% | 80% |
+| False positives, 10 looks at a plain p-value | 19.8% | 5% |
+| False positives, 10 looks with O'Brien-Fleming boundaries | 4.9% | 5% |
+| False winner among 3 arms, no correction | 12.3% | 5% |
+| False winner among 3 arms, Holm correction | 4.3% | 5% or less |
+| `SHIP` when nothing changed | 2.4% | 2.5% |
+| `SHIP` when a guardrail is exactly at its limit | 4.8% | 5% |
 
-The 19.3% row is the reason a plan has to say in advance whether interim looks are
-allowed. The estimators are also tested against SciPy and statsmodels. Simulation
-counts and standard errors are in the
-[validation report](reports/SCIENTIFIC_VALIDATION_REPORT.md).
+The 19.8% row is the reason a plan has to say in advance when interim looks happen.
+The study also found a bug: on skewed revenue with 1,800 users in one arm and 200 in the other,
+the t-test gave 14% false positives. Such data now get a permutation test, which gives 5.0%.
+
+Of 26 scenarios for the whole decision, 23 pass, 2 stay unclear and 1 fails: with the same 1,800
+and 200 users and a real 20% lift, the 95% interval is right in 93.4% of cases, below my limit of
+94%. The [validation report](reports/V040_SCIENTIFIC_VALIDATION.md) has all of them.
+The estimators are also tested against SciPy and statsmodels.
+
+Real spending is harder than synthetic data, so the engine is also run on 4,268 customers
+of a UK wholesaler (Online Retail II), split at random 5,000 times. Half of them get a
+simulated 20% lift in the second row. This is a test of the engine, not an experiment the
+shop ran.
+
+| Check | Plain t-test | With CUPED |
+| --- | --- | --- |
+| False positives when nothing changed (target 5%) | 4.6% | 4.4% |
+| Simulated 20% lift detected | 21% | 62% |
+
+Details are in the [Online Retail II report](reports/ONLINE_RETAIL_REPORT.md).
 
 ## What the engine covers
 
 - **Design:** sample size and power for rates and means, unequal splits, several arms
-- **Tests:** two-proportion z, Welch, Mann-Whitney, bootstrap, ratio metrics with the
-  delta method, cluster-randomized tests, equivalence and non-inferiority
+- **Tests:** two proportions (exact for small counts), Welch, Mann-Whitney, bootstrap, ratio
+  metrics with the delta method, cluster-randomized tests, equivalence and non-inferiority
 - **Bayesian:** Beta-Binomial and Bayesian bootstrap, with expected loss
 - **Interim looks:** Lan-DeMets O'Brien-Fleming boundaries for efficacy and harm
 - **Variance reduction:** CUPED and regression adjustment
@@ -163,6 +208,8 @@ counts and standard errors are in the
 | ![z-statistic against stopping boundaries](screenshots/sequential.png) | ![Every arm against control](screenshots/abn.png) |
 | **Bayesian posterior** | **Experiment designer** |
 | ![Posterior conversion rates](screenshots/bayesian.png) | ![Experiment designer form](screenshots/designer.png) |
+| **Segments with adjusted p-values** | **Downloaded HTML report** |
+| ![Effect by device type with Holm and Benjamini-Hochberg p-values](screenshots/segments.png) | ![Report with decision, effect, and guardrail tables](screenshots/report.png) |
 
 ## Code layout
 
@@ -186,6 +233,7 @@ make e2e     # Playwright (first: .venv/bin/playwright install chromium)
 ## Known limits
 
 - The engine assumes random assignment and cannot tell when it did not happen.
+- Users who were assigned but never logged are only noticed if you give the assignment counts.
 - There is no login, so do not put the API on the public internet.
 - Background jobs live in the API process and are lost on restart.
 - Interim looks work for two arms and a yes/no metric only.

@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from experimentiq.data_quality.covariates import check_covariates
 from experimentiq.exceptions import ValidationError
 from experimentiq.frequentist.continuous import welch_ttest
 
@@ -43,10 +44,8 @@ def cuped_adjust(
     n_folds: int = 2,
     seed: int = 42,
 ) -> dict[str, Any]:
-    if covariate.startswith("post_") or covariate in {outcome, "converted", "revenue"}:
-        raise ValidationError(
-            "CUPED covariate must be pre-treatment. Post-treatment variables are rejected."
-        )
+    arms = frame.loc[frame[variant_col].isin([control_label, treatment_label])]
+    check_covariates(arms, [covariate], outcome=outcome, arm_col=variant_col)
     data = frame[[variant_col, outcome, covariate]].dropna().copy()
     y = data[outcome].to_numpy(float)
     x = data[covariate].to_numpy(float)
@@ -74,7 +73,7 @@ def cuped_adjust(
     cov_t = data.loc[data[variant_col] == treatment_label, covariate].to_numpy(float)
     balance_p = None
     if cov_c.size >= 2 and cov_t.size >= 2 and (np.var(cov_c) > 0 or np.var(cov_t) > 0):
-        balance_p = float(welch_ttest(cov_c, cov_t).p_value or 1.0)
+        balance_p = welch_ttest(cov_c, cov_t).p_value
     balance_warning = None
     if balance_p is not None and balance_p < 0.001:
         balance_warning = (

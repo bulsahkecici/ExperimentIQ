@@ -112,6 +112,16 @@ export type BayesianSummary = {
   overall?: BayesianSummary;
 };
 
+export type SegmentResult = {
+  segment: string;
+  estimate: number;
+  ci: Interval | null;
+  claim_type: string;
+  p_value?: number | null;
+  holm?: { p_adjusted: number };
+  bh?: { p_adjusted: number };
+};
+
 export type AnalysisResult = {
   run_id: number;
   experiment_id: number;
@@ -123,8 +133,8 @@ export type AnalysisResult = {
     frequentist: TestResult | null;
     bayesian: BayesianSummary | null;
     cuped: (Record<string, unknown> & { error?: string; raw?: TestResult; adjusted?: TestResult }) | null;
-    segments: Record<string, { results: Array<{ segment: string; estimate: number; ci: Interval | null; claim_type: string }> }>;
-    causal: (Record<string, unknown> & { qini_curve?: Array<{ fraction: number; qini: number }> }) | null;
+    segments: Record<string, { results: SegmentResult[] }>;
+    causal: (Record<string, unknown> & { qini_curve?: Array<{ fraction: number; qini: number | null }> }) | null;
     guardrails: Guardrail[];
     warnings: string[];
     descriptives: Record<string, number | null> | null;
@@ -149,6 +159,8 @@ export type SequentialResult = {
 };
 
 export type Job<T> = { id: string; status: "queued" | "running" | "completed" | "failed"; result: T | null; error: string | null };
+
+export type Settings = { version: string; random_seed: number; database: string; max_upload_mb: number };
 
 export type SampleSizeResult = {
   n_total: number;

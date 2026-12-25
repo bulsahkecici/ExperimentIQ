@@ -1,0 +1,352 @@
+{
+  "tests": 4873,
+  "packages": 22666,
+  "viewers": 81024151,
+  "clicks": 1231208,
+  "srm_by_period": {
+    "before": {
+      "first_test": "2013-01-26",
+      "last_test": "2013-06-24",
+      "srm_detected": {
+        "n": 343,
+        "count": 10,
+        "share": 0.029154518950437316,
+        "standard_error": 0.009084079716784297
+      }
+    },
+    "reported_problem": {
+      "first_test": "2013-06-25",
+      "last_test": "2014-01-10",
+      "srm_detected": {
+        "n": 1050,
+        "count": 735,
+        "share": 0.7,
+        "standard_error": 0.01414213562373095
+      }
+    },
+    "after": {
+      "first_test": "2014-01-11",
+      "last_test": "2015-04-29",
+      "srm_detected": {
+        "n": 3480,
+        "count": 8,
+        "share": 0.0022988505747126436,
+        "standard_error": 0.0008118316633638828
+      }
+    }
+  },
+  "srm_by_month": {
+    "2013-01": {
+      "n": 2,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2013-02": {
+      "n": 26,
+      "count": 1,
+      "share": 0.038461538461538464,
+      "standard_error": 0.037714641372727696
+    },
+    "2013-03": {
+      "n": 45,
+      "count": 2,
+      "share": 0.044444444444444446,
+      "standard_error": 0.03072065385678181
+    },
+    "2013-04": {
+      "n": 85,
+      "count": 2,
+      "share": 0.023529411764705882,
+      "standard_error": 0.01644090256099557
+    },
+    "2013-05": {
+      "n": 81,
+      "count": 1,
+      "share": 0.012345679012345678,
+      "standard_error": 0.01226923444444329
+    },
+    "2013-06": {
+      "n": 148,
+      "count": 33,
+      "share": 0.22297297297297297,
+      "standard_error": 0.03421474574402321
+    },
+    "2013-07": {
+      "n": 176,
+      "count": 104,
+      "share": 0.5909090909090909,
+      "standard_error": 0.03706072544349607
+    },
+    "2013-08": {
+      "n": 178,
+      "count": 107,
+      "share": 0.601123595505618,
+      "standard_error": 0.03670211230121336
+    },
+    "2013-09": {
+      "n": 179,
+      "count": 118,
+      "share": 0.659217877094972,
+      "standard_error": 0.035426347201656966
+    },
+    "2013-10": {
+      "n": 152,
+      "count": 115,
+      "share": 0.756578947368421,
+      "standard_error": 0.034808427194177025
+    },
+    "2013-11": {
+      "n": 142,
+      "count": 120,
+      "share": 0.8450704225352113,
+      "standard_error": 0.030364731614087564
+    },
+    "2013-12": {
+      "n": 147,
+      "count": 127,
+      "share": 0.8639455782312925,
+      "standard_error": 0.02827748991615834
+    },
+    "2014-01": {
+      "n": 146,
+      "count": 16,
+      "share": 0.1095890410958904,
+      "standard_error": 0.025852490297308347
+    },
+    "2014-02": {
+      "n": 168,
+      "count": 1,
+      "share": 0.005952380952380952,
+      "standard_error": 0.0059346390918962886
+    },
+    "2014-03": {
+      "n": 164,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2014-04": {
+      "n": 182,
+      "count": 1,
+      "share": 0.005494505494505495,
+      "standard_error": 0.005479389907422388
+    },
+    "2014-05": {
+      "n": 169,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2014-06": {
+      "n": 227,
+      "count": 2,
+      "share": 0.00881057268722467,
+      "standard_error": 0.00620250997088897
+    },
+    "2014-07": {
+      "n": 247,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2014-08": {
+      "n": 288,
+      "count": 1,
+      "share": 0.003472222222222222,
+      "standard_error": 0.0034661888167566374
+    },
+    "2014-09": {
+      "n": 353,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2014-10": {
+      "n": 381,
+      "count": 1,
+      "share": 0.0026246719160104987,
+      "standard_error": 0.0026212252015675457
+    },
+    "2014-11": {
+      "n": 273,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2014-12": {
+      "n": 251,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2015-01": {
+      "n": 187,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2015-02": {
+      "n": 171,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    },
+    "2015-03": {
+      "n": 157,
+      "count": 1,
+      "share": 0.006369426751592357,
+      "standard_error": 0.0063491095491061324
+    },
+    "2015-04": {
+      "n": 148,
+      "count": 0,
+      "share": 0.0,
+      "standard_error": 0.0
+    }
+  },
+  "usable_tests": {
+    "median_viewers": 15371.5,
+    "median_click_rate": 0.011372928517398701,
+    "any_difference": {
+      "n": 3472,
+      "count": 1207,
+      "share": 0.34763824884792627,
+      "standard_error": 0.008081987296421952
+    },
+    "headline_only_any_difference": {
+      "n": 1510,
+      "count": 650,
+      "share": 0.4304635761589404,
+      "standard_error": 0.012742084564385765
+    }
+  },
+  "identical_pairs": {
+    "pairs": 878,
+    "alpha": 0.05,
+    "share_significant": 0.1275626423690205
+  },
+  "examples": {
+    "largest_headline_only_test": {
+      "test_id": "54335ae5d2cea786b800000a",
+      "decision": "INCONCLUSIVE",
+      "reason_codes": [
+        "NOT_SIGNIFICANT",
+        "NOT_PREREGISTERED",
+        "NO_PRACTICAL_THRESHOLD",
+        "NO_PLANNED_SAMPLE_SIZE",
+        "MULTIPLE_TESTING_PRIMARY_NOT_REJECTED"
+      ],
+      "packages": [
+        {
+          "variant": "package_1",
+          "headline": "This Man Totally Summarizes The Dark Side Of Hollywood In Under 3 Minutes.",
+          "viewers": 8436,
+          "clicks": 66,
+          "holm_p_value": null
+        },
+        {
+          "variant": "package_2",
+          "headline": "Hey Justin Bieber: This Guy Has A Warning For You.",
+          "viewers": 8423,
+          "clicks": 83,
+          "holm_p_value": 0.6956002175265933
+        },
+        {
+          "variant": "package_3",
+          "headline": "An Imagined Message From Michael Jackson To Justin Bieber",
+          "viewers": 8645,
+          "clicks": 51,
+          "holm_p_value": 0.6956002175265933
+        },
+        {
+          "variant": "package_4",
+          "headline": "It Only Takes The Crowd 13 Seconds To Holler At The Subject Of These 3 Minutes",
+          "viewers": 8618,
+          "clicks": 59,
+          "holm_p_value": 1.0
+        },
+        {
+          "variant": "package_5",
+          "headline": "This Guy Stuck So Many Horrors Of Hollywood Into Less Than 3 Minutes That It's Hard To Describe",
+          "viewers": 8636,
+          "clicks": 58,
+          "holm_p_value": 1.0
+        },
+        {
+          "variant": "package_6",
+          "headline": "This Man Describes A Puppet, A Tool, A King, And A Prince. 3 Of Those Are The Same Person.",
+          "viewers": 8564,
+          "clicks": 50,
+          "holm_p_value": 0.6956002175265933
+        },
+        {
+          "variant": "package_7",
+          "headline": "An Arrogant King Has Been Ruling The Land For Years And He's Not Even On 'Game Of Thrones'",
+          "viewers": 8405,
+          "clicks": 42,
+          "holm_p_value": 0.1510702066129522
+        },
+        {
+          "variant": "package_8",
+          "headline": "Hear A Message From A Dead American King To A Fallen Canadian Prince",
+          "viewers": 8582,
+          "clicks": 41,
+          "holm_p_value": 0.09560704969336749
+        },
+        {
+          "variant": "package_9",
+          "headline": "Britney Spears, Michael Jackson, And Justin Bieber Have A Lot In Common And None Of It Is Good",
+          "viewers": 8591,
+          "clicks": 66,
+          "holm_p_value": 1.0
+        }
+      ]
+    },
+    "largest_test_in_problem_period": {
+      "test_id": "527190b9ef5ec6b640002994",
+      "decision": "INVALID_EXPERIMENT",
+      "reason_codes": [
+        "QUALITY_BLOCK",
+        "sample_ratio_mismatch"
+      ],
+      "packages": [
+        {
+          "variant": "package_1",
+          "headline": "If You Are Wondering What Costumes NOT To Wear This Halloween, Here Are Some Examples",
+          "viewers": 13758,
+          "clicks": 176,
+          "holm_p_value": null
+        },
+        {
+          "variant": "package_2",
+          "headline": "Before You Or Your Kids Throw On That Fantastic Halloween Costume, Make Sure It's Not One Of These",
+          "viewers": 14901,
+          "clicks": 176,
+          "holm_p_value": 0.45114686027232076
+        },
+        {
+          "variant": "package_3",
+          "headline": "If You Are Wondering What Costumes NOT To Wear This Halloween, Here Are Some Examples",
+          "viewers": 12411,
+          "clicks": 205,
+          "holm_p_value": 0.03363606227569909
+        },
+        {
+          "variant": "package_4",
+          "headline": "Before You Or Your Kids Throw On That Fantastic Halloween Costume, Make Sure It's Not One Of These",
+          "viewers": 12893,
+          "clicks": 213,
+          "holm_p_value": 0.03363606227569909
+        },
+        {
+          "variant": "package_5",
+          "headline": "If You Are Wondering What Costumes NOT To Wear This Halloween, Here Are Some Examples",
+          "viewers": 13589,
+          "clicks": 347,
+          "holm_p_value": 5.762652260224871e-14
+        }
+      ]
+    }
+  }
+}

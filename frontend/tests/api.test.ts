@@ -22,4 +22,13 @@ describe("api", () => {
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(reply({ detail: [{ msg: "Input should be 'quick'" }] }, 422)));
     await expect(api.runSimulation("full", 0)).rejects.toThrow("Input should be 'quick'");
   });
+
+  it("names the field of a validation error", async () => {
+    const detail = [
+      { loc: ["body", "daily_traffic"], msg: "Input should be greater than 0" },
+      { loc: ["body"], msg: "labels must be unique" },
+    ];
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(reply({ detail }, 422)));
+    await expect(api.sampleSize({})).rejects.toThrow("daily traffic: Input should be greater than 0; labels must be unique");
+  });
 });

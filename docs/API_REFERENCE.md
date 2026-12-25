@@ -24,6 +24,19 @@ must happen before the first upload, and can happen only once. After it, the
 analysis always uses the frozen configuration; analyses of experiments that were
 never pre-registered are labelled exploratory and cannot return `SHIP`.
 
+`/analyze` returns `analysis_role`: `interim`, `confirmatory`, `reanalysis` (the same file
+and columns as before), `exploratory` (no pre-registration), or `invalid`. For a
+pre-registered experiment it answers
+
+- `400` when the data do not continue the earlier analysis (users missing or in another
+  arm, conversions gone, a look outside the schedule);
+- `409` when the experiment is concluded and the data are new, when a mapped column
+  changed, or when a stored file or the pre-registration no longer matches its hash.
+
+`/map` answers `409` for data that a pre-registered experiment has already analysed.
+It answers `400`, and stores nothing, when `user_id` or `variant` would be missing or one
+column is mapped twice.
+
 ### Direction and A/B/n fields (`POST /experiments`)
 
 | Field | Default | Meaning |
@@ -33,6 +46,10 @@ never pre-registered are labelled exploratory and cannot return `SHIP`.
 | `treatment_labels` | `null` | Treatment arms of an A/B/n test. If omitted, every non-control arm of `expected_allocation` is used; with no allocation, `treatment_label`. |
 | `expected_allocation` | equal split | Planned share per arm; must include control and every treatment arm. |
 | `config.stopping_rule` | `fixed_horizon` | `obrien_fleming` makes every analysis of a larger cumulative dataset an interim look. Needs a binary metric, one treatment arm, user-level randomization, and a two-sided test (`400` otherwise). Frozen at pre-registration. |
+| `config.information_fractions` | `null` | Planned looks, for example `[0.5, 1]`. Only with `obrien_fleming`; other look times are rejected. Frozen at pre-registration. |
+| `config.observation_window_days` | `null` | Planned follow-up per user. Users assigned later than this before the end of the data block the decision. Frozen at pre-registration. |
+| `config.assigned_counts` | `null` | Units per arm in the assignment log, to find units that never reached the data. |
+| `config.max_expected_loss` | `null` | Limit for the Bayesian expected loss. Not available for ratio metrics and clusters (`400`). Frozen at pre-registration. |
 | `config.cuped_covariate` | `pre_experiment_revenue` | Pre-treatment numeric column used for CUPED. |
 | `guardrails[].aggregation` | mean, or max for 0/1 flags | Per-user aggregation (`mean`, `sum`, `max`) of a guardrail column. |
 
@@ -57,7 +74,7 @@ arm. Estimates are always treatment minus control in natural units.
 | POST | `/analysis/bayesian` | Beta-Binomial posterior from counts |
 | POST | `/analysis/cuped` | CUPED on inline records |
 | POST | `/analysis/sequential` | Group-sequential monitoring from cumulative counts (`CONTINUE`, `STOP_EFFICACY`, `STOP_HARM`, `STOP_FUTILITY`, `FINAL_NO_CROSSING`); `higher_is_better: false` makes a lower treatment rate the efficacy direction |
-| POST | `/analysis/causal` | CATE learners on inline records |
+| POST | `/analysis/causal` | CATE learners on inline records. Optional `propensity` (assignment probability), `measured_at` (feature → time column), and `assigned_at` |
 | POST | `/analysis/decision` | Decision engine on supplied evidence |
 
 ## Jobs and benchmarks
@@ -68,12 +85,13 @@ arm. Estimates are always treatment minus control in natural units.
 | GET | `/jobs/{id}` | Job status and result |
 | GET | `/benchmarks` | Last stored validation report |
 | GET | `/health` | Liveness and version |
+| GET | `/settings` | Version, random seed, database type and upload limit; never the database URL |
 
 ## Status codes
 
 | Code | Meaning |
 | --- | --- |
-| 400 | Invalid input rejected by the engine (for example a baseline outside (0, 1), a missing column, or an unparseable file) |
+| 400 | Invalid input rejected by the engine (for example a baseline outside (0, 1), a missing column, or a file that cannot be parsed, has no rows, or has a single column) |
 | 404 | Unknown experiment, job, run, or report |
 | 409 | Illegal lifecycle step (for example pre-registering twice, after an upload, or re-analysing an archived experiment) |
 | 410 | The stored dataset file is gone; upload it again |

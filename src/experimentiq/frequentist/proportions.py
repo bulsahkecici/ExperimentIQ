@@ -1,5 +1,15 @@
 """Tests for binary conversion metrics.
 
+:func:`two_proportion_test` is what the pipeline uses. It chooses by the *expected*
+cell counts under the null hypothesis:
+
+- all at least 5: the pooled z-test with the score interval, its exact dual;
+- otherwise: Fisher's exact test with an exact interval for the difference.
+
+Both branches report the difference in rates. Fisher's own estimate is an odds ratio,
+which is a different estimand; only its p-value is used, because "odds ratio = 1" and
+"difference = 0" are the same hypothesis.
+
 Two-proportion z-test
 ---------------------
 H0: p_t - p_c = 0
@@ -19,6 +29,12 @@ from scipy.stats import chi2_contingency, norm
 from scipy.stats import fisher_exact as scipy_fisher
 
 from experimentiq.exceptions import InsufficientDataError, ValidationError
+from experimentiq.frequentist.risk_difference import (
+    exact_interval,
+    min_expected_count,
+    score_approximation_ok,
+    score_interval,
+)
 from experimentiq.types import HypothesisSide, Interval, TestResult
 
 
@@ -73,8 +89,13 @@ def two_proportion_ztest_counts(
     se_pooled = np.sqrt(pooled * (1 - pooled) * (1 / n_c + 1 / n_t))
     se_unpooled = np.sqrt(p_c * (1 - p_c) / n_c + p_t * (1 - p_t) / n_t)
     warnings: list[str] = []
-    if min(x_c, n_c - x_c, x_t, n_t - x_t) < 5:
-        warnings.append("Expected successes or failures below 5; prefer Fisher exact test.")
+    expected = min_expected_count(x_c, n_c, x_t, n_t)
+    valid = score_approximation_ok(x_c, n_c, x_t, n_t)
+    if not valid:
+        warnings.append(
+            f"The smallest expected cell count is {expected:.2g}, too low for arms of this size: "
+            "the normal approximation is not reliable; use an exact test."
+        )
     if se_pooled == 0:
         z = 0.0 if diff == 0 else np.inf * np.sign(diff)
         p_value = 1.0 if diff == 0 else 0.0
@@ -120,8 +141,59 @@ def two_proportion_ztest_counts(
             "relative_lift": None if rel is None else float(rel),
             "se_pooled": float(se_pooled),
             "se_unpooled": float(se_unpooled),
+            "min_expected_count": float(expected),
+            "valid_approximation": valid,
         },
     )
+
+
+def two_proportion_test(
+    control: np.ndarray,
+    treatment: np.ndarray,
+    alternative: str | HypothesisSide = HypothesisSide.TWO_SIDED,
+    alpha: float = 0.05,
+) -> TestResult:
+    """Test two rates with a method that is valid at the given sample size."""
+    c = _as_binary(control)
+    t = _as_binary(treatment)
+    return two_proportion_test_counts(
+        int(c.sum()), int(c.size), int(t.sum()), int(t.size), alternative=alternative, alpha=alpha
+    )
+
+
+def two_proportion_test_counts(
+    conversions_control: int,
+    n_control: int,
+    conversions_treatment: int,
+    n_treatment: int,
+    alternative: str | HypothesisSide = HypothesisSide.TWO_SIDED,
+    alpha: float = 0.05,
+) -> TestResult:
+    """:func:`two_proportion_test` from counts."""
+    alternative = HypothesisSide(alternative)
+    counts = (conversions_control, n_control, conversions_treatment, n_treatment)
+    result = two_proportion_ztest_counts(*counts, alternative=alternative, alpha=alpha)
+    one_sided = alternative != HypothesisSide.TWO_SIDED
+    tail = alpha if one_sided else alpha / 2
+    level = 1 - 2 * tail
+    if result.extras["valid_approximation"]:
+        result.ci = Interval(*score_interval(*counts, tail), level, "score")
+        return result
+
+    x_c, n_c, x_t, n_t = counts
+    table = [[x_t, n_t - x_t], [x_c, n_c - x_c]]
+    result.method = "fisher_exact"
+    result.statistic = None
+    result.p_value = min(1.0, float(scipy_fisher(table, alternative=alternative.value)[1]))
+    result.ci = Interval(*exact_interval(*counts, tail), level, "exact_clopper_pearson_difference")
+    result.assumptions = ["Independent randomization units", "Binary outcomes"]
+    result.warnings = [
+        f"The smallest expected cell count is {result.extras['min_expected_count']:.2g}, too low "
+        "for arms of this size: an exact test and a conservative exact interval are used instead "
+        "of the normal approximation."
+    ]
+    result.extras["valid_approximation"] = True
+    return result
 
 
 def chi_square_test(control: np.ndarray, treatment: np.ndarray) -> TestResult:
